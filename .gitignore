@@ -14,3 +14,10 @@ bin/
 
 # IntelliJ IDEA
 *.iml
+
+# React / Node.js
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+frontend/.env.local
+frontend/.env.*.local
