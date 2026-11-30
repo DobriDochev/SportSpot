@@ -1,7 +1,8 @@
-package sportspot.model;
+package sportspot.catalog.model;
 
 import jakarta.persistence.*;
 import lombok.*;
+import sportspot.identity.model.AppUser;
 
 import java.util.HashSet;
 import java.util.Set;

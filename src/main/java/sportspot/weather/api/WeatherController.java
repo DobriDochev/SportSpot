@@ -1,11 +1,11 @@
-package sportspot.controllers;
+package sportspot.weather.api;
 
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import sportspot.model.WeatherData;
-import sportspot.services.WeatherService;
+import sportspot.weather.model.WeatherData;
+import sportspot.weather.service.WeatherService;
 
 @RestController
 @RequestMapping("/api/weather")

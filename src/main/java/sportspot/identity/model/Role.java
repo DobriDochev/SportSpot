@@ -1,4 +1,4 @@
-package sportspot.model;
+package sportspot.identity.model;
 
 public enum Role {
     PLAYER,

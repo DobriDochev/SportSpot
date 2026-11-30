@@ -1,4 +1,4 @@
-package sportspot.model;
+package sportspot.weather.model;
 
 import java.util.List;
 

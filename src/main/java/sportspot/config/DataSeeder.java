@@ -3,16 +3,17 @@ package sportspot.config;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import sportspot.model.AppUser;
-import sportspot.model.Facility;
-import sportspot.model.Role;
-import sportspot.model.Sport;
-import sportspot.repository.AppUserRepository;
-import sportspot.repository.FacilityRepository;
-import sportspot.repository.SportRepository;
+import sportspot.identity.model.AppUser;
+import sportspot.catalog.model.Facility;
+import sportspot.identity.model.Role;
+import sportspot.catalog.model.Sport;
+import sportspot.identity.repository.AppUserRepository;
+import sportspot.catalog.repository.FacilityRepository;
+import sportspot.catalog.repository.SportRepository;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 @Component
+@Profile("demo")
 public class DataSeeder implements CommandLineRunner {
 
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
@@ -121,7 +123,7 @@ public class DataSeeder implements CommandLineRunner {
                 existing = sportRepository.save(sport);
                 inserted++;
             }
-            result.put(existing.getName(), existing);
+            result.put(sport.getName(), existing);
         }
 
         log.info("Sports seeding finished: {} added, {} total.", inserted, result.size());

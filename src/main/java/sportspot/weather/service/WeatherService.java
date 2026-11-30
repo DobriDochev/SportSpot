@@ -1,8 +1,8 @@
-package sportspot.services;
+package sportspot.weather.service;
 
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
-import sportspot.model.WeatherData;
+import sportspot.weather.model.WeatherData;
 
 import java.util.List;
 

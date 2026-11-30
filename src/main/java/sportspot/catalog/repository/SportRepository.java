@@ -1,8 +1,8 @@
-package sportspot.repository;
+package sportspot.catalog.repository;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
-import sportspot.model.Sport;
+import sportspot.catalog.model.Sport;
 
 import java.util.Optional;
 import java.util.UUID;
