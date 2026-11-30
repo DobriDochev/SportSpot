@@ -1,7 +1,7 @@
 package sportspot.model;
 
 public enum Role {
-    USER,
+    PLAYER,
     OWNER,
     ADMIN
 }

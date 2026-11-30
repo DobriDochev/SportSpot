@@ -7,14 +7,16 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 import sportspot.model.AppUser;
-import sportspot.model.Locations;
+import sportspot.model.Facility;
 import sportspot.model.Role;
 import sportspot.model.Sport;
 import sportspot.repository.AppUserRepository;
-import sportspot.repository.LocationsRepository;
+import sportspot.repository.FacilityRepository;
 import sportspot.repository.SportRepository;
 
+import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 
@@ -24,18 +26,18 @@ public class DataSeeder implements CommandLineRunner {
     private static final Logger log = LoggerFactory.getLogger(DataSeeder.class);
 
     private final SportRepository sportRepository;
-    private final LocationsRepository locationsRepository;
+    private final FacilityRepository facilityRepository;
     private final AppUserRepository appUserRepository;
     private final PasswordEncoder passwordEncoder;
 
     public DataSeeder(
             SportRepository sportRepository,
-            LocationsRepository locationsRepository,
+            FacilityRepository facilityRepository,
             AppUserRepository appUserRepository,
             PasswordEncoder passwordEncoder
     ) {
         this.sportRepository = sportRepository;
-        this.locationsRepository = locationsRepository;
+        this.facilityRepository = facilityRepository;
         this.appUserRepository = appUserRepository;
         this.passwordEncoder = passwordEncoder;
     }
@@ -45,7 +47,7 @@ public class DataSeeder implements CommandLineRunner {
     public void run(String... args) {
         seedUsers();
         Map<String, Sport> sportsByName = seedSports();
-        seedLocations(sportsByName);
+        seedFacilities(sportsByName);
     }
 
     private void seedUsers() {
@@ -54,7 +56,7 @@ public class DataSeeder implements CommandLineRunner {
                         .email("player@sportspot.bg")
                         .passwordHash(passwordEncoder.encode("Player123!"))
                         .displayName("Иван Играча")
-                        .role(Role.USER)
+                        .role(Role.PLAYER)
                         .active(true)
                         .build(),
                 AppUser.builder()
@@ -87,28 +89,25 @@ public class DataSeeder implements CommandLineRunner {
     private Map<String, Sport> seedSports() {
         List<Sport> sports = List.of(
                 Sport.builder()
+                        .code("TABLE_TENNIS")
                         .name("Table Tennis")
-                        .indoorAllowed(true)
-                        .minTemperature(14.0)
-                        .maxTemperature(28.0)
-                        .windSpeedKph(14.4)
-                        .rainAllowed(false)
+                        .weightTemp(BigDecimal.valueOf(0.200))
+                        .weightWind(BigDecimal.valueOf(0.500))
+                        .weightPrecipitation(BigDecimal.valueOf(0.300))
                         .build(),
                 Sport.builder()
+                        .code("MINI_FOOTBALL")
                         .name("Mini Football")
-                        .indoorAllowed(true)
-                        .minTemperature(5.0)
-                        .maxTemperature(34.0)
-                        .windSpeedKph(36.0)
-                        .rainAllowed(false)
+                        .weightTemp(BigDecimal.valueOf(0.300))
+                        .weightWind(BigDecimal.valueOf(0.200))
+                        .weightPrecipitation(BigDecimal.valueOf(0.500))
                         .build(),
                 Sport.builder()
+                        .code("BASKETBALL")
                         .name("Basketball")
-                        .indoorAllowed(true)
-                        .minTemperature(10.0)
-                        .maxTemperature(32.0)
-                        .windSpeedKph(25.2)
-                        .rainAllowed(false)
+                        .weightTemp(BigDecimal.valueOf(0.300))
+                        .weightWind(BigDecimal.valueOf(0.300))
+                        .weightPrecipitation(BigDecimal.valueOf(0.400))
                         .build()
         );
 
@@ -116,7 +115,8 @@ public class DataSeeder implements CommandLineRunner {
         int inserted = 0;
 
         for (Sport sport : sports) {
-            Sport existing = sportRepository.findByName(sport.getName()).orElse(null);
+            Sport existing = sportRepository.findByCode(sport.getCode())
+                    .orElseGet(() -> sportRepository.findByName(sport.getName()).orElse(null));
             if (existing == null) {
                 existing = sportRepository.save(sport);
                 inserted++;
@@ -128,76 +128,82 @@ public class DataSeeder implements CommandLineRunner {
         return result;
     }
 
-    private void seedLocations(Map<String, Sport> sportsByName) {
+    private void seedFacilities(Map<String, Sport> sportsByName) {
         Sport tableTennis = sportsByName.get("Table Tennis");
         Sport miniFootball = sportsByName.get("Mini Football");
         Sport basketball = sportsByName.get("Basketball");
 
-        List<Locations> locations = List.of(
-                Locations.builder()
+        List<Facility> facilities = List.of(
+                Facility.builder()
                         .name("Борисовата градина — Маси за тенис на маса (открито)")
                         .address("бул. Евлоги и Христо Георгиеви, Борисовата градина")
-                        .city("София")
                         .latitude(42.6836)
                         .longitude(23.3389)
-                        .isIndoor(false)
-                        .sport(tableTennis)
+                        .indoor(false)
+                        .managementType("PUBLIC")
+                        .surface("Concrete")
+                        .sports(new HashSet<>(List.of(tableTennis)))
                         .build(),
-                Locations.builder()
+                Facility.builder()
                         .name("Спортен център Диана — Зала тенис на маса (закрито)")
                         .address("ул. Никола Габровски 56, Дианабад")
-                        .city("София")
                         .latitude(42.6687)
                         .longitude(23.3478)
-                        .isIndoor(true)
-                        .sport(tableTennis)
+                        .indoor(true)
+                        .managementType("PUBLIC")
+                        .surface("Wood")
+                        .sports(new HashSet<>(List.of(tableTennis)))
                         .build(),
-                Locations.builder()
-                        .name("Спортен комплекс Младost — Игрище мини футбол (открито)")
-                        .address("бул. Александър Малинов, ж.к. Младost 1")
-                        .city("София")
+                Facility.builder()
+                        .name("Спортен комплекс Младост — Игрище мини футбол (открито)")
+                        .address("бул. Александър Малинов, ж.к. Младост 1")
                         .latitude(42.6558)
                         .longitude(23.3794)
-                        .isIndoor(false)
-                        .sport(miniFootball)
+                        .indoor(false)
+                        .managementType("PUBLIC")
+                        .surface("Artificial turf")
+                        .sports(new HashSet<>(List.of(miniFootball)))
                         .build(),
-                Locations.builder()
+                Facility.builder()
                         .name("Зона Б-5 — Закрит манеж за мини футбол")
                         .address("ул. Българска морава, Зона Б-5")
-                        .city("София")
                         .latitude(42.7031)
                         .longitude(23.3095)
-                        .isIndoor(true)
-                        .sport(miniFootball)
+                        .indoor(true)
+                        .managementType("PUBLIC")
+                        .surface("Artificial turf")
+                        .sports(new HashSet<>(List.of(miniFootball)))
                         .build(),
-                Locations.builder()
+                Facility.builder()
                         .name("Южен парк — Открито баскетболно игрище")
                         .address("бул. Гоце Делчев, Южен парк")
-                        .city("София")
                         .latitude(42.6714)
                         .longitude(23.3082)
-                        .isIndoor(false)
-                        .sport(basketball)
+                        .indoor(false)
+                        .managementType("PUBLIC")
+                        .surface("Asphalt")
+                        .sports(new HashSet<>(List.of(basketball)))
                         .build(),
-                Locations.builder()
+                Facility.builder()
                         .name("Зала Триадица — Закрито баскетболно игрище")
                         .address("ул. Хан Аспарух, Триадица")
-                        .city("София")
                         .latitude(42.6879)
                         .longitude(23.3176)
-                        .isIndoor(true)
-                        .sport(basketball)
+                        .indoor(true)
+                        .managementType("PUBLIC")
+                        .surface("Wood")
+                        .sports(new HashSet<>(List.of(basketball)))
                         .build()
         );
 
         int inserted = 0;
-        for (Locations location : locations) {
-            if (location.getSport() != null && !locationsRepository.existsByName(location.getName())) {
-                locationsRepository.save(location);
+        for (Facility facility : facilities) {
+            if (!facility.getSports().isEmpty() && !facilityRepository.existsByName(facility.getName())) {
+                facilityRepository.save(facility);
                 inserted++;
             }
         }
 
-        log.info("Locations seeding finished: {} added, {} total.", inserted, locationsRepository.count());
+        log.info("Facilities seeding finished: {} added, {} total.", inserted, facilityRepository.count());
     }
 }

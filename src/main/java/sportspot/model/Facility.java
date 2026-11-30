@@ -1,0 +1,67 @@
+package sportspot.model;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
+@Entity
+@Table(name = "facility")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class Facility {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.UUID)
+    private UUID id;
+
+    @Column(nullable = false, length = 200)
+    private String name;
+
+    @Column(length = 300)
+    private String address;
+
+    @Column(nullable = false)
+    private double latitude;
+
+    @Column(nullable = false)
+    private double longitude;
+
+    @Column(nullable = false)
+    private boolean indoor;
+
+    @Column(name = "management_type", nullable = false, length = 20)
+    private String managementType;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    private AppUser owner;
+
+    @Column(length = 100)
+    private String surface;
+
+    @Column(name = "opening_hours", length = 200)
+    private String openingHours;
+
+    @Column(name = "maintenance_status", nullable = false, length = 50)
+    @Builder.Default
+    private String maintenanceStatus = "ACTIVE";
+
+    @Column(nullable = false)
+    @Builder.Default
+    private boolean active = true;
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "facility_sport",
+            joinColumns = @JoinColumn(name = "facility_id"),
+            inverseJoinColumns = @JoinColumn(name = "sport_id")
+    )
+    @Builder.Default
+    private Set<Sport> sports = new HashSet<>();
+}
