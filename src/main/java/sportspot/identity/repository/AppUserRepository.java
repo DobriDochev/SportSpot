@@ -1,12 +1,16 @@
 package sportspot.identity.repository;
 
-import org.springframework.data.repository.CrudRepository;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 import sportspot.identity.model.AppUser;
 
 import java.util.Optional;
 import java.util.UUID;
 
-public interface AppUserRepository extends CrudRepository<AppUser, UUID> {
+public interface AppUserRepository extends JpaRepository<AppUser, UUID> {
     Optional<AppUser> findByEmail(String email);
     boolean existsByEmail(String email);
+
+    @Query("select u from AppUser u where lower(u.email) = lower(:email)")
+    Optional<AppUser> findByCanonicalEmail(String email);
 }
