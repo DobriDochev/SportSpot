@@ -95,7 +95,8 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/register", "/api/v1/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/facilities", "/api/v1/facilities/{id}/calendar",
+                        .requestMatchers(HttpMethod.GET, "/api/v1/facilities", "/api/v1/facilities/{id}",
+                                "/api/v1/facilities/{id}/calendar",
                                 "/api/v1/invites/{token}").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/search").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")

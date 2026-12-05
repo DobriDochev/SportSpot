@@ -68,7 +68,7 @@ SQL миграциите са в `src/main/resources/db/migration`. Основн
 | Метод и път | Достъп |
 | --- | --- |
 | `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `POST /api/v1/search` | Публичен |
-| `GET /api/v1/facilities`, `GET /api/v1/facilities/{id}/calendar`, `GET /api/v1/invites/{token}`, `GET /actuator/health` | Публичен |
+| `GET /api/v1/facilities`, `GET /api/v1/facilities/{id}`, `GET /api/v1/facilities/{id}/calendar`, `GET /api/v1/invites/{token}`, `GET /actuator/health` | Публичен |
 | `POST /api/v1/events`, `POST /api/v1/facilities/{id}/bookings`, `POST /api/v1/facilities/{id}/reports` | `PLAYER` |
 | `/api/v1/owner/**` | `OWNER` |
 | `/api/v1/admin/**` | `ADMIN` |

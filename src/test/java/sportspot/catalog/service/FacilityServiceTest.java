@@ -48,9 +48,9 @@ class FacilityServiceTest {
                 .id(UUID.randomUUID())
                 .code("BASKETBALL")
                 .name("Basketball")
-                .weightTemp(BigDecimal.valueOf("0.300"))
-                .weightWind(BigDecimal.valueOf("0.300"))
-                .weightPrecipitation(BigDecimal.valueOf("0.400"))
+                .weightTemp(new BigDecimal("0.300"))
+                .weightWind(new BigDecimal("0.300"))
+                .weightPrecipitation(new BigDecimal("0.400"))
                 .build();
 
         AppUser owner = AppUser.builder()

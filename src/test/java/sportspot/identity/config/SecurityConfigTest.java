@@ -21,6 +21,9 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
+import sportspot.catalog.controller.FacilityController;
+import sportspot.catalog.dto.FacilityDetailDto;
+import sportspot.catalog.service.FacilityService;
 import sportspot.identity.api.AuthController;
 import sportspot.identity.model.AppUser;
 import sportspot.identity.model.Role;
@@ -31,10 +34,12 @@ import sportspot.weather.model.WeatherData;
 import sportspot.weather.service.WeatherService;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpHeaders.AUTHORIZATION;
 import static org.springframework.http.HttpHeaders.WWW_AUTHENTICATE;
@@ -47,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest({AuthController.class, WeatherController.class})
+@WebMvcTest({AuthController.class, FacilityController.class, WeatherController.class})
 @Import({SecurityConfig.class, TokenConfiguration.class, AccessTokens.class, AccountService.class,
         SecurityConfigTest.PlannedEndpoints.class})
 class SecurityConfigTest {
@@ -60,6 +65,7 @@ class SecurityConfigTest {
     @Autowired private AccessTokens tokens;
     @Autowired private JwtEncoder encoder;
     @MockBean private AppUserRepository users;
+    @MockBean private FacilityService facilities;
     @MockBean private WeatherService weather;
     private AppUser player;
 
@@ -79,7 +85,6 @@ class SecurityConfigTest {
 
     @ParameterizedTest
     @CsvSource({
-            "GET, /api/v1/facilities",
             "GET, /api/v1/facilities/42/calendar",
             "GET, /api/v1/invites/invitation",
             "POST, /api/v1/search",
@@ -87,6 +92,25 @@ class SecurityConfigTest {
     })
     void publicRoutesAllowAnonymousRequests(String method, String path) throws Exception {
         mvc.perform(request(HttpMethod.valueOf(method), path)).andExpect(status().isOk());
+    }
+
+    @Test
+    void facilityListAllowsAnonymousRequests() throws Exception {
+        when(facilities.getFacilities(any())).thenReturn(List.of());
+        mvc.perform(get("/api/v1/facilities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$").isArray());
+    }
+
+    @Test
+    void facilityDetailAllowsAnonymousRequests() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(facilities.getFacilityById(id)).thenReturn(new FacilityDetailDto(
+                id, "Test facility", "Sofia", 42.68, 23.32, false, "PUBLIC",
+                null, null, "ACTIVE", true, null, List.of()));
+        mvc.perform(get("/api/v1/facilities/{id}", id))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(id.toString()));
     }
 
     @Test
@@ -201,7 +225,7 @@ class SecurityConfigTest {
 
     @RestController
     static class PlannedEndpoints {
-        @GetMapping({"/actuator/health", "/api/v1/facilities", "/api/v1/facilities/{id}/calendar",
+        @GetMapping({"/actuator/health", "/api/v1/facilities/{id}/calendar",
                 "/api/v1/facilities/{id}/private", "/api/v1/invites/{token}", "/api/v1/invites/{token}/private"})
         String read() {
             return "OK";
