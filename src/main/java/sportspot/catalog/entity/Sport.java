@@ -1,4 +1,4 @@
-package sportspot.catalog.model;
+package sportspot.catalog.entity;
 
 import jakarta.persistence.*;
 import lombok.*;

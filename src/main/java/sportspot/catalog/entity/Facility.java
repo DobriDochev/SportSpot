@@ -1,4 +1,4 @@
-package sportspot.catalog.model;
+package sportspot.catalog.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
@@ -15,10 +15,12 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class Facility {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @EqualsAndHashCode.Include
     private UUID id;
 
     @Column(nullable = false, length = 200)
@@ -65,4 +67,16 @@ public class Facility {
     )
     @Builder.Default
     private Set<Sport> sports = new HashSet<>();
+
+    public void addSport(Sport sport) {
+        if (sport != null) {
+            this.sports.add(sport);
+        }
+    }
+
+    public void removeSport(Sport sport) {
+        if (sport != null) {
+            this.sports.remove(sport);
+        }
+    }
 }
