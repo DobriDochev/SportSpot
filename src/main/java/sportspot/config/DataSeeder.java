@@ -7,13 +7,13 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
-import sportspot.identity.model.AppUser;
 import sportspot.catalog.entity.Facility;
-import sportspot.identity.model.Role;
 import sportspot.catalog.entity.Sport;
-import sportspot.identity.repository.AppUserRepository;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.catalog.repository.SportRepository;
+import sportspot.identity.model.AppUser;
+import sportspot.identity.model.Role;
+import sportspot.identity.repository.AppUserRepository;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
@@ -123,7 +123,7 @@ public class DataSeeder implements CommandLineRunner {
                 existing = sportRepository.save(sport);
                 inserted++;
             }
-            result.put(sport.getName(), existing);
+            result.put(existing.getName(), existing);
         }
 
         log.info("Sports seeding finished: {} added, {} total.", inserted, result.size());
@@ -138,8 +138,8 @@ public class DataSeeder implements CommandLineRunner {
         List<Facility> facilities = List.of(
                 Facility.builder()
                         .name("Борисовата градина — Маси за тенис на маса (открито)")
-                        .address("бул. Евлоги и Христо Георгиеви, Борисовата градина")
-                        .latitude(42.6836)
+                        .address("Борисовата градина, гр. София")
+                        .latitude(42.685422)
                         .longitude(23.3389)
                         .indoor(false)
                         .managementType("PUBLIC")
@@ -148,7 +148,7 @@ public class DataSeeder implements CommandLineRunner {
                         .build(),
                 Facility.builder()
                         .name("Спортен център Диана — Зала тенис на маса (закрито)")
-                        .address("ул. Никола Габровски 56, Дианабад")
+                        .address("ул. „Тинтява“ 29, ж.к. Дианабад, гр. София")
                         .latitude(42.6687)
                         .longitude(23.3478)
                         .indoor(true)
@@ -158,7 +158,7 @@ public class DataSeeder implements CommandLineRunner {
                         .build(),
                 Facility.builder()
                         .name("Спортен комплекс Младост — Игрище мини футбол (открито)")
-                        .address("бул. Александър Малинов, ж.к. Младост 1")
+                        .address("бул. „Александър Малинов“, ж.к. Младост, гр. София")
                         .latitude(42.6558)
                         .longitude(23.3794)
                         .indoor(false)
@@ -168,9 +168,9 @@ public class DataSeeder implements CommandLineRunner {
                         .build(),
                 Facility.builder()
                         .name("Зона Б-5 — Закрит манеж за мини футбол")
-                        .address("ул. Българска морава, Зона Б-5")
-                        .latitude(42.7031)
-                        .longitude(23.3095)
+                        .address("ул. „Българска морава“ № 2, ж.к. Зона Б-5, 1303 гр. София")
+                        .latitude(42.694295)
+                        .longitude(23.304682)
                         .indoor(true)
                         .managementType("PUBLIC")
                         .surface("Artificial turf")
@@ -178,7 +178,7 @@ public class DataSeeder implements CommandLineRunner {
                         .build(),
                 Facility.builder()
                         .name("Южен парк — Открито баскетболно игрище")
-                        .address("бул. Гоце Делчев, Южен парк")
+                        .address("бул. „Гоце Делчев“, Южен парк, гр. София")
                         .latitude(42.6714)
                         .longitude(23.3082)
                         .indoor(false)
@@ -188,7 +188,7 @@ public class DataSeeder implements CommandLineRunner {
                         .build(),
                 Facility.builder()
                         .name("Зала Триадица — Закрито баскетболно игрище")
-                        .address("ул. Хан Аспарух, Триадица")
+                        .address("ул. „Метличина поляна“ № 14, ж.к. Мотописта, 1404 гр. София")
                         .latitude(42.6879)
                         .longitude(23.3176)
                         .indoor(true)

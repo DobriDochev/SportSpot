@@ -15,18 +15,18 @@ public interface FacilityRepository extends JpaRepository<Facility, UUID> {
     boolean existsByName(String name);
 
     @Query("""
-            SELECT DISTINCT f
-            FROM Facility f
-            LEFT JOIN FETCH f.sports s
-            WHERE f.active = true
-              AND (:indoor IS NULL OR f.indoor = :indoor)
-              AND (
-                    :sport IS NULL
-                    OR UPPER(s.code) = UPPER(:sport)
-                    OR LOWER(s.name) = LOWER(:sport)
-                  )
-            ORDER BY f.name ASC
-            """)
+        SELECT DISTINCT f
+        FROM Facility f
+        LEFT JOIN FETCH f.sports s
+        WHERE f.active = true
+          AND (:indoor IS NULL OR f.indoor = :indoor)
+          AND (
+                CAST(:sport AS string) IS NULL
+                OR UPPER(s.code) = UPPER(CAST(:sport AS string))
+                OR LOWER(s.name) = LOWER(CAST(:sport AS string))
+              )
+        ORDER BY f.name ASC
+        """)
     List<Facility> findActiveFacilities(
             @Param("sport") String sport,
             @Param("indoor") Boolean indoor
