@@ -55,11 +55,12 @@ function SearchPage() {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
   // Засега показваме началното състояние.
-  // Loading, success, empty и error ще бъдат управлявани от Search API.
+  // Реалните резултати ще се управляват от Search API.
   const resultsState: SearchResultsState = 'idle';
   const results: SearchResultViewModel[] = [];
 
   const currentDate = new Date();
+
   const maximumDate = new Date(
     currentDate.getTime() + 5 * 24 * 60 * 60 * 1000,
   );
@@ -76,10 +77,29 @@ function SearchPage() {
       [field]: value,
     }));
 
-    setErrors((current) => ({
-      ...current,
-      [field]: undefined,
-    }));
+    const fieldsToClear: (keyof SearchFormValues)[] = [field];
+
+    // При промяна на датата се променя валидността
+    // както на началния час, така и на продължителността.
+    if (field === 'date') {
+      fieldsToClear.push('startTime', 'durationMinutes');
+    }
+
+    // При промяна на началния час се променя
+    // валидността на целия избран период.
+    if (field === 'startTime') {
+      fieldsToClear.push('durationMinutes');
+    }
+
+    setErrors((current) => {
+      const updatedErrors = { ...current };
+
+      fieldsToClear.forEach((fieldToClear) => {
+        delete updatedErrors[fieldToClear];
+      });
+
+      return updatedErrors;
+    });
 
     setStatusMessage(null);
   }
@@ -87,6 +107,7 @@ function SearchPage() {
   function validateForm(): SearchFormErrors {
     const validationErrors: SearchFormErrors = {};
     const now = new Date();
+
     const horizonEnd = new Date(
       now.getTime() + 5 * 24 * 60 * 60 * 1000,
     );
@@ -109,10 +130,12 @@ function SearchPage() {
     }
 
     if (!values.startTime) {
-      validationErrors.startTime = 'Моля, избери начален час.';
+      validationErrors.startTime =
+        'Моля, избери начален час.';
     }
 
     const duration = Number(values.durationMinutes);
+
     const validDuration =
       values.durationMinutes.trim() !== '' &&
       Number.isInteger(duration) &&
@@ -168,6 +191,7 @@ function SearchPage() {
     setStatusMessage(null);
 
     const validationErrors = validateForm();
+
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
@@ -194,7 +218,9 @@ function SearchPage() {
   return (
     <section className="sport-search-page">
       <div className="sport-search-heading">
-        <span className="eyebrow">НАМЕРИ СВОЕТО СЛЕДВАЩО МЯСТО</span>
+        <span className="eyebrow">
+          НАМЕРИ СВОЕТО СЛЕДВАЩО МЯСТО
+        </span>
 
         <h1>Какво искаш да спортуваш?</h1>
 
@@ -270,12 +296,17 @@ function SearchPage() {
                   }
                   aria-invalid={Boolean(errors.date)}
                   aria-describedby={
-                    errors.date ? 'search-date-error' : 'search-date-hint'
+                    errors.date
+                      ? 'search-date-error'
+                      : 'search-date-hint'
                   }
                   required
                 />
 
-                <span className="search-field-hint" id="search-date-hint">
+                <span
+                  className="search-field-hint"
+                  id="search-date-hint"
+                >
                   Избор в рамките на следващите 5 дни.
                 </span>
 
@@ -334,7 +365,10 @@ function SearchPage() {
                 step="1"
                 value={values.durationMinutes}
                 onChange={(event) =>
-                  updateField('durationMinutes', event.target.value)
+                  updateField(
+                    'durationMinutes',
+                    event.target.value,
+                  )
                 }
                 placeholder="Например 60"
                 aria-invalid={Boolean(errors.durationMinutes)}
@@ -346,7 +380,10 @@ function SearchPage() {
                 required
               />
 
-              <span className="search-field-hint" id="search-duration-hint">
+              <span
+                className="search-field-hint"
+                id="search-duration-hint"
+              >
                 Въведи цял брой минути.
               </span>
 
@@ -367,7 +404,10 @@ function SearchPage() {
             )}
 
             <div className="search-form-actions">
-              <button type="submit" className="search-submit-button">
+              <button
+                type="submit"
+                className="search-submit-button"
+              >
                 Потърси спортен терен
                 <span aria-hidden="true">→</span>
               </button>
