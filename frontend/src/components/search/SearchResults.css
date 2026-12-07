@@ -1,0 +1,328 @@
+.search-results-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 285px;
+  padding: 30px 24px;
+  border: 1px dashed #d5e0d8;
+  border-radius: 11px;
+  background: #fcfdfc;
+  text-align: center;
+}
+
+.search-results-status-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  margin-bottom: 20px;
+  border-radius: 16px;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: 27px;
+  font-weight: 800;
+}
+
+.search-results-status h3 {
+  max-width: 380px;
+  margin: 0 0 11px;
+  color: var(--color-primary);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.search-results-status p {
+  max-width: 390px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+.search-results-status--loading {
+  border-style: solid;
+}
+
+.search-loading-spinner {
+  width: 38px;
+  height: 38px;
+  margin-bottom: 22px;
+  border: 3px solid #dce8df;
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: search-spin 0.8s linear infinite;
+}
+
+@keyframes search-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.search-results-status--error {
+  border-color: #e9c7c7;
+  background: #fffafa;
+}
+
+.search-results-status--error .search-results-status-icon {
+  background: #fce8e8;
+  color: #a83232;
+}
+
+.search-results-status--empty .search-results-status-icon {
+  background: #f1f3ed;
+}
+
+.search-retry-button {
+  min-height: 42px;
+  margin-top: 20px;
+  padding: 10px 18px;
+  border: 1px solid #d9aaaa;
+  border-radius: 8px;
+  background: var(--color-white);
+  color: #a83232;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.search-retry-button:hover {
+  background: #fff0f0;
+}
+
+.search-results-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.search-results-count {
+  margin-bottom: 3px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.search-results-count strong {
+  color: var(--color-primary);
+}
+
+.search-result-item {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  padding: 20px;
+  border: 1px solid #e3ebe5;
+  border-radius: 11px;
+  background: var(--color-white);
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.search-result-item:hover {
+  border-color: #a8c7b2;
+  box-shadow: 0 5px 18px rgba(18, 59, 53, 0.05);
+}
+
+.search-result-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.search-result-title {
+  min-width: 0;
+}
+
+.search-result-title h3 {
+  margin: 0 0 7px;
+  color: var(--color-primary);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+.search-result-title p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.search-weather-badge {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.search-weather-badge--favorable {
+  background: #e7f4e9;
+  color: #28643a;
+}
+
+.search-weather-badge--unfavorable {
+  background: #fce8e8;
+  color: #a83232;
+}
+
+.search-weather-badge--unknown {
+  background: #f0f1ed;
+  color: #65706c;
+}
+
+.search-result-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.search-result-tags span {
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: var(--color-primary-light);
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.search-result-information {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid #edf0ed;
+  border-bottom: 1px solid #edf0ed;
+}
+
+.search-result-information > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.search-result-label {
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.search-result-information strong {
+  color: var(--color-text);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.search-weather-reason {
+  padding: 12px 14px;
+  border-left: 3px solid #d58a45;
+  border-radius: 5px;
+  background: #fff7ed;
+  color: #854d0e;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.search-alternatives {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.search-alternatives h4 {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: 13px;
+}
+
+.search-alternative-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #dce8df;
+  border-radius: 8px;
+  background: #f7faf7;
+}
+
+.search-alternative-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.search-alternative-item strong {
+  color: var(--color-primary);
+  font-size: 12px;
+}
+
+.search-alternative-item span {
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.search-result-action {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  min-height: 43px;
+  padding: 10px 13px;
+  border: 1px solid #dce5df;
+  border-radius: 8px;
+  background: var(--color-white);
+  color: var(--color-primary);
+  font-size: 12px;
+  font-weight: 800;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.search-result-action:hover {
+  background: var(--color-primary-light);
+}
+
+.search-result-action:focus-visible,
+.search-retry-button:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.search-result-action > span {
+  font-size: 18px;
+}
+
+@media (max-width: 560px) {
+  .search-results-status {
+    min-height: 250px;
+    padding: 25px 17px;
+  }
+
+  .search-result-item {
+    padding: 16px;
+  }
+
+  .search-result-top {
+    flex-direction: column;
+  }
+
+  .search-result-information {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .search-alternative-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
