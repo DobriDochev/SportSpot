@@ -1,0 +1,324 @@
+.sport-search-page {
+  width: min(1180px, calc(100% - 48px));
+  margin: 0 auto;
+  padding: 58px 0 80px;
+}
+
+.sport-search-heading {
+  max-width: 760px;
+  margin-bottom: 34px;
+}
+
+.sport-search-heading h1 {
+  margin: 0 0 16px;
+  color: var(--color-primary);
+  font-size: clamp(32px, 4vw, 46px);
+  line-height: 1.15;
+  letter-spacing: -1.5px;
+}
+
+.sport-search-heading p {
+  max-width: 680px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 15px;
+  line-height: 1.8;
+}
+
+.sport-search-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+  align-items: start;
+  gap: 24px;
+}
+
+.search-form-card,
+.search-results-card {
+  min-width: 0;
+  padding: 28px;
+  border: 1px solid #e3ebe5;
+  border-radius: 14px;
+  background: var(--color-white);
+  box-shadow: 0 8px 28px rgba(18, 59, 53, 0.04);
+}
+
+.search-card-heading {
+  margin-bottom: 28px;
+}
+
+.search-card-heading h2 {
+  margin: 0 0 9px;
+  color: var(--color-primary);
+  font-size: 21px;
+  line-height: 1.4;
+}
+
+.search-card-heading p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.sport-search-form {
+  display: flex;
+  flex-direction: column;
+  gap: 21px;
+}
+
+.search-form-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.search-form-field--full {
+  width: 100%;
+}
+
+.search-form-field label {
+  color: var(--color-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.search-form-field label span {
+  color: #b83232;
+}
+
+.search-form-field input,
+.search-form-field select {
+  width: 100%;
+  min-height: 47px;
+  padding: 11px 13px;
+  border: 1px solid #dce5df;
+  border-radius: 8px;
+  outline: none;
+  background: #fcfdfc;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.search-form-field input:focus,
+.search-form-field select:focus {
+  border-color: #43856b;
+  box-shadow: 0 0 0 3px rgba(67, 133, 107, 0.12);
+}
+
+.search-form-field input[aria-invalid='true'],
+.search-form-field select[aria-invalid='true'] {
+  border-color: #c94b4b;
+}
+
+.search-form-field input::placeholder {
+  color: #a0acab;
+}
+
+.search-form-field input[type='date'],
+.search-form-field input[type='time'] {
+  cursor: pointer;
+}
+
+.search-form-field input[type='number'] {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.search-form-field input[type='number']::-webkit-inner-spin-button,
+.search-form-field input[type='number']::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}
+
+.search-form-row {
+  display: flex;
+  gap: 16px;
+}
+
+.search-field-hint {
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.search-field-error {
+  color: #b83232;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.search-form-message {
+  margin: 0;
+  padding: 13px 15px;
+  border: 1px solid #d9e8dc;
+  border-radius: 8px;
+  background: #eff7f0;
+  color: #285d3b;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.search-form-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  margin-top: 5px;
+}
+
+.search-submit-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 51px;
+  padding: 13px 20px;
+  border: none;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-white);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease;
+}
+
+.search-submit-button:hover {
+  background: #20594d;
+  transform: translateY(-1px);
+}
+
+.search-submit-button:focus-visible,
+.search-reset-button:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.search-submit-button span {
+  font-size: 19px;
+}
+
+.search-reset-button {
+  min-height: 43px;
+  padding: 10px 16px;
+  border: 1px solid #dce5df;
+  border-radius: 8px;
+  background: var(--color-white);
+  color: var(--color-primary);
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.search-reset-button:hover {
+  background: var(--color-primary-light);
+}
+
+.search-results-card {
+  min-height: 450px;
+}
+
+.search-results-card .search-card-heading {
+  margin-bottom: 24px;
+}
+
+.search-results-placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 285px;
+  padding: 30px 24px;
+  border: 1px dashed #d5e0d8;
+  border-radius: 11px;
+  background: #fcfdfc;
+  text-align: center;
+}
+
+.search-results-icon {
+  display: grid;
+  width: 58px;
+  height: 58px;
+  place-items: center;
+  margin-bottom: 20px;
+  border-radius: 16px;
+  background: var(--color-primary-light);
+  font-size: 27px;
+}
+
+.search-results-placeholder h3 {
+  max-width: 360px;
+  margin: 0 0 11px;
+  color: var(--color-primary);
+  font-size: 18px;
+  line-height: 1.5;
+}
+
+.search-results-placeholder p {
+  max-width: 390px;
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 13px;
+  line-height: 1.8;
+}
+
+@media (max-width: 900px) {
+  .sport-search-layout {
+    grid-template-columns: 1fr;
+    gap: 22px;
+  }
+
+  .search-results-card {
+    min-height: 0;
+  }
+
+  .search-results-placeholder {
+    min-height: 240px;
+  }
+}
+
+@media (max-width: 560px) {
+  .sport-search-page {
+    width: calc(100% - 32px);
+    padding: 42px 0 55px;
+  }
+
+  .sport-search-heading {
+    margin-bottom: 25px;
+  }
+
+  .sport-search-heading h1 {
+    font-size: 34px;
+  }
+
+  .sport-search-heading p {
+    font-size: 14px;
+  }
+
+  .search-form-card,
+  .search-results-card {
+    padding: 20px 17px;
+  }
+
+  .search-card-heading h2 {
+    font-size: 19px;
+  }
+
+  .search-form-row {
+    flex-direction: column;
+    gap: 21px;
+  }
+
+  .search-results-placeholder {
+    padding: 25px 17px;
+  }
+}
