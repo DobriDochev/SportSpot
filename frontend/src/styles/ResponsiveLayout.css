@@ -1,0 +1,563 @@
+/* =========================================
+   Global responsive layout: 360px–1920px
+   ========================================= */
+
+html {
+  min-width: 320px;
+  width: 100%;
+  overflow-x: hidden;
+  scroll-behavior: smooth;
+}
+
+body {
+  width: 100%;
+  min-width: 320px;
+  overflow-x: hidden;
+}
+
+#root,
+.app-container,
+.main-content {
+  width: 100%;
+  min-width: 0;
+}
+
+.app-container {
+  overflow-x: clip;
+}
+
+main,
+section,
+article,
+aside,
+header,
+footer,
+div {
+  min-width: 0;
+}
+
+img,
+svg,
+video,
+canvas,
+iframe {
+  max-width: 100%;
+}
+
+p,
+h1,
+h2,
+h3,
+h4,
+strong,
+a,
+span,
+dd {
+  overflow-wrap: anywhere;
+}
+
+input,
+select,
+textarea,
+button {
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button,
+select,
+input[type='date'],
+input[type='time'],
+input[type='checkbox'],
+input[type='radio'] {
+  touch-action: manipulation;
+}
+
+button,
+select,
+input[type='date'],
+input[type='time'] {
+  min-height: 44px;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline-offset: 3px;
+}
+
+/* =========================================
+   Wide screens: up to 1920px
+   ========================================= */
+
+@media (min-width: 1440px) {
+  .header-container,
+  .hero-content,
+  .features-section {
+    width: min(1180px, calc(100% - 80px));
+  }
+
+  .facilities-page {
+    width: min(1280px, calc(100% - 80px));
+  }
+
+  .sport-search-page {
+    width: min(1180px, calc(100% - 80px));
+  }
+
+  .community-invite-page {
+    width: min(900px, calc(100% - 80px));
+  }
+
+  .placeholder-page {
+    width: min(900px, calc(100% - 80px));
+  }
+}
+
+/* =========================================
+   Tablet and smaller laptop screens
+   ========================================= */
+
+@media (max-width: 1100px) {
+  .header-container {
+    gap: 20px;
+  }
+
+  .main-navigation,
+  .header-actions {
+    gap: 18px;
+  }
+
+  .facilities-results-grid {
+    gap: 20px;
+  }
+
+  .search-form-card,
+  .search-results-card {
+    padding: 22px;
+  }
+
+  .community-invite-card {
+    padding: 23px;
+  }
+}
+
+@media (max-width: 900px) {
+  .header-container {
+    width: calc(100% - 40px);
+  }
+
+  .main-navigation {
+    flex-wrap: wrap;
+  }
+
+  .facilities-results-grid,
+  .sport-search-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .facilities-results-grid {
+    gap: 26px;
+  }
+
+  .sport-search-layout {
+    gap: 22px;
+  }
+
+  .facility-map-frame {
+    height: 380px;
+  }
+
+  .search-form-card,
+  .search-results-card {
+    width: 100%;
+  }
+}
+
+/* =========================================
+   Mobile screens
+   ========================================= */
+
+@media (max-width: 700px) {
+  .header-container {
+    width: calc(100% - 32px);
+  }
+
+  .hero-section {
+    min-height: 430px;
+  }
+
+  .hero-decoration {
+    opacity: 0.2;
+  }
+
+  .feature-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .features-section {
+    padding-top: 48px;
+  }
+
+  .facility-map-frame {
+    height: 320px;
+  }
+
+  .facilities-filters {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .facility-filter {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .facility-reset-button {
+    width: 100%;
+  }
+
+  .search-form-row,
+  .community-event-fields-row {
+    flex-direction: column;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .search-form-row > *,
+  .community-event-fields-row > * {
+    width: 100%;
+  }
+
+  .search-result-information {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .community-invite-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* =========================================
+   Compact mobile: 360px–560px
+   ========================================= */
+
+@media (max-width: 560px) {
+  .header-container {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 12px;
+    padding: 13px 0;
+  }
+
+  .brand {
+    grid-column: 1;
+    grid-row: 1;
+    min-width: 0;
+    font-size: 19px;
+  }
+
+  .header-actions {
+    grid-column: 2;
+    grid-row: 1;
+    gap: 10px;
+  }
+
+  .main-navigation {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    width: 100%;
+    gap: 10px;
+    padding-top: 5px;
+  }
+
+  .main-navigation a,
+  .login-link {
+    font-size: 12px;
+  }
+
+  .register-link {
+    padding: 9px 11px;
+    font-size: 12px;
+  }
+
+  .hero-content {
+    width: calc(100% - 36px);
+    padding: 52px 0;
+  }
+
+  .hero-content h1 {
+    font-size: clamp(34px, 10vw, 43px);
+    letter-spacing: -1.5px;
+  }
+
+  .hero-content > p {
+    font-size: 14px;
+  }
+
+  .primary-button {
+    width: 100%;
+    min-height: 48px;
+    padding: 13px 15px;
+    text-align: center;
+  }
+
+  .section-heading h2 {
+    font-size: 25px;
+  }
+
+  .feature-card {
+    padding: 22px;
+  }
+
+  .placeholder-page {
+    width: calc(100% - 32px);
+    padding: 45px 0;
+  }
+
+  .placeholder-page h1 {
+    font-size: 34px;
+  }
+
+  .placeholder-panel {
+    padding: 20px;
+  }
+
+  .facilities-page,
+  .sport-search-page,
+  .community-invite-page {
+    width: calc(100% - 32px);
+    padding-top: 38px;
+    padding-bottom: 48px;
+  }
+
+  .facilities-heading h1,
+  .sport-search-heading h1,
+  .community-invite-heading h1 {
+    font-size: clamp(29px, 8vw, 34px);
+    letter-spacing: -1px;
+  }
+
+  .facilities-filters,
+  .search-form-card,
+  .search-results-card,
+  .community-event-form-card,
+  .community-invite-card {
+    padding: 17px;
+  }
+
+  .search-card-heading h2 {
+    font-size: 18px;
+  }
+
+  .facility-map-frame {
+    height: 280px;
+  }
+
+  .facilities-list {
+    max-height: none;
+  }
+
+  .facility-details-list > div {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 5px;
+  }
+
+  .search-result-top,
+  .community-invite-card-heading {
+    flex-direction: column;
+  }
+
+  .search-result-item {
+    padding: 15px;
+  }
+
+  .search-alternative-item {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .search-result-action,
+  .search-submit-button,
+  .search-reset-button,
+  .community-event-submit,
+  .weather-calendar-button {
+    min-height: 48px;
+  }
+
+  .community-invite-map {
+    height: 250px;
+  }
+
+  .community-invite-share {
+    padding: 15px;
+  }
+
+  .community-invite-share-actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .community-invite-copy-button,
+  .community-invite-share-button {
+    min-height: 46px;
+  }
+
+  .site-footer {
+    padding: 20px 16px;
+  }
+}
+
+/* =========================================
+   Narrow mobile screens: 360px–400px
+   ========================================= */
+
+@media (max-width: 400px) {
+  .header-container {
+    width: calc(100% - 24px);
+    gap: 9px;
+  }
+
+  .brand {
+    gap: 7px;
+    font-size: 17px;
+  }
+
+  .brand-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 18px;
+  }
+
+  .header-actions {
+    gap: 7px;
+  }
+
+  .register-link {
+    padding: 8px 9px;
+    font-size: 11px;
+  }
+
+  .login-link {
+    font-size: 11px;
+  }
+
+  .main-navigation {
+    gap: 7px;
+  }
+
+  .main-navigation a {
+    font-size: 11px;
+  }
+
+  .hero-content,
+  .features-section {
+    width: calc(100% - 28px);
+  }
+
+  .hero-content h1 {
+    font-size: 34px;
+  }
+
+  .eyebrow {
+    font-size: 9px;
+    letter-spacing: 1.4px;
+  }
+
+  .facilities-page,
+  .sport-search-page,
+  .community-invite-page {
+    width: calc(100% - 24px);
+  }
+
+  .search-form-card,
+  .search-results-card,
+  .community-event-form-card,
+  .community-invite-card {
+    padding: 14px;
+  }
+
+  .facility-card {
+    padding: 14px;
+  }
+
+  .community-invite-weather-score {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .site-footer p {
+    font-size: 11px;
+  }
+}
+
+/* =========================================
+   Map resilience and fallback presentation
+   ========================================= */
+
+.facility-map-section,
+.facility-map-frame {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.facility-map-frame {
+  contain: layout paint;
+}
+
+.facility-map {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.facility-map-error {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 72px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.facilities-list-section {
+  min-width: 0;
+}
+
+.facilities-list,
+.facility-details-panel,
+.facility-card {
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 900px) {
+  .facility-map-section {
+    order: 2;
+  }
+
+  .facilities-list-section {
+    order: 1;
+  }
+}
+
+/* Respect reduced-motion preferences. */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
