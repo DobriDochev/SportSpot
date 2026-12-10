@@ -10,8 +10,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import sportspot.catalog.dto.FacilitySummaryDto;
 import sportspot.catalog.dto.SportSummaryDto;
-import sportspot.catalog.exception.GlobalExceptionHandler;
-import sportspot.catalog.exception.ResourceNotFoundException;
+import sportspot.common.exception.GlobalExceptionHandler;
+import sportspot.common.exception.ResourceNotFoundException;
 import sportspot.catalog.service.FacilityService;
 
 import java.util.List;

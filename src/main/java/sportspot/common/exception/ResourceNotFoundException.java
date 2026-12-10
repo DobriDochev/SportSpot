@@ -1,4 +1,4 @@
-package sportspot.catalog.exception;
+package sportspot.common.exception;
 
 public class ResourceNotFoundException extends RuntimeException {
 

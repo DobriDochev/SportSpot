@@ -1,0 +1,173 @@
+package sportspot.reports.service;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import sportspot.catalog.entity.Facility;
+import sportspot.catalog.repository.FacilityRepository;
+import sportspot.common.exception.BusinessRuleException;
+import sportspot.common.exception.ResourceNotFoundException;
+import sportspot.identity.model.AppUser;
+import sportspot.identity.model.Role;
+import sportspot.identity.repository.AppUserRepository;
+import sportspot.reports.dto.CreateDataReportRequest;
+import sportspot.reports.dto.DataReportDetailDto;
+import sportspot.reports.dto.DataReportSummaryDto;
+import sportspot.reports.dto.ReviewDataReportRequest;
+import sportspot.reports.mapper.DataReportMapper;
+import sportspot.reports.entity.DataReport;
+import sportspot.reports.entity.ReportStatus;
+import sportspot.reports.entity.ReportTargetField;
+import sportspot.reports.repository.DataReportRepository;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@Transactional(readOnly = true)
+public class DataReportService {
+
+    private final DataReportRepository dataReportRepository;
+    private final FacilityRepository facilityRepository;
+    private final AppUserRepository appUserRepository;
+    private final DataReportMapper dataReportMapper;
+
+    public DataReportService(
+            DataReportRepository dataReportRepository,
+            FacilityRepository facilityRepository,
+            AppUserRepository appUserRepository,
+            DataReportMapper dataReportMapper
+    ) {
+        this.dataReportRepository = dataReportRepository;
+        this.facilityRepository = facilityRepository;
+        this.appUserRepository = appUserRepository;
+        this.dataReportMapper = dataReportMapper;
+    }
+
+    @Transactional
+    public DataReportDetailDto createReport(UUID facilityId, UUID reporterId, CreateDataReportRequest request) {
+        AppUser reporter = appUserRepository.findById(reporterId)
+                .orElseThrow(() -> new ResourceNotFoundException("USER_NOT_FOUND", "Потребителят не е намерен"));
+
+        if (reporter.getRole() != Role.PLAYER) {
+            throw new BusinessRuleException(
+                    "FORBIDDEN_ROLE",
+                    "Само потребители с роля PLAYER могат да подават сигнали за неточности",
+                    HttpStatus.FORBIDDEN
+            );
+        }
+
+        Facility facility = facilityRepository.findActiveByIdWithDetails(facilityId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "FACILITY_NOT_FOUND",
+                        "Спортен обект с идентификатор " + facilityId + " не е намерен"
+                ));
+
+        if (!"PUBLIC".equalsIgnoreCase(facility.getManagementType())) {
+            throw new BusinessRuleException(
+                    "FACILITY_NOT_PUBLIC",
+                    "Сигнали за неточности от общността се подават само за обществени (PUBLIC) обекти",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        DataReport report = DataReport.builder()
+                .facility(facility)
+                .reporter(reporter)
+                .category(request.category().trim())
+                .description(request.description().trim())
+                .targetField(request.targetField())
+                .proposedValue(request.proposedValue() != null ? request.proposedValue().trim() : null)
+                .status(ReportStatus.OPEN)
+                .build();
+
+        DataReport saved = dataReportRepository.save(report);
+        return dataReportMapper.toDetailDto(saved);
+    }
+
+    public List<DataReportSummaryDto> getAllReports(ReportStatus status) {
+        return dataReportRepository.findAllWithDetailsByStatus(status).stream()
+                .map(dataReportMapper::toSummaryDto)
+                .toList();
+    }
+
+    public DataReportDetailDto getReportById(UUID reportId) {
+        DataReport report = dataReportRepository.findByIdWithDetails(reportId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "REPORT_NOT_FOUND",
+                        "Сигнал с идентификатор " + reportId + " не е намерен"
+                ));
+        return dataReportMapper.toDetailDto(report);
+    }
+
+    @Transactional
+    public DataReportDetailDto reviewReport(UUID reportId, UUID adminId, ReviewDataReportRequest request) {
+        AppUser admin = appUserRepository.findById(adminId)
+                .orElseThrow(() -> new ResourceNotFoundException("USER_NOT_FOUND", "Потребителят не е намерен"));
+
+        if (admin.getRole() != Role.ADMIN) {
+            throw new BusinessRuleException(
+                    "FORBIDDEN_ROLE",
+                    "Само потребители с роля ADMIN могат да разглеждат и обработват сигнали",
+                    HttpStatus.FORBIDDEN
+            );
+        }
+
+        DataReport report = dataReportRepository.findByIdWithDetails(reportId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "REPORT_NOT_FOUND",
+                        "Сигнал с идентификатор " + reportId + " не е намерен"
+                ));
+
+        if (report.getStatus() != ReportStatus.OPEN) {
+            throw new BusinessRuleException(
+                    "REPORT_ALREADY_REVIEWED",
+                    "Сигналът вече е обработен със статус " + report.getStatus(),
+                    HttpStatus.CONFLICT
+            );
+        }
+
+        if (request.decision() == ReviewDataReportRequest.ReviewDecision.REJECTED) {
+            if (request.rejectionReason() == null || request.rejectionReason().isBlank()) {
+                throw new BusinessRuleException(
+                        "REJECTION_REASON_REQUIRED",
+                        "При отхвърляне на сигнал мотивът за отказ е задължителен",
+                        HttpStatus.BAD_REQUEST
+                );
+            }
+            report.setStatus(ReportStatus.REJECTED);
+            report.setRejectionReason(request.rejectionReason().trim());
+        } else {
+            ReportTargetField fieldToApply = request.targetField() != null
+                    ? request.targetField()
+                    : report.getTargetField();
+            String valueToApply = (request.proposedValue() != null && !request.proposedValue().isBlank())
+                    ? request.proposedValue().trim()
+                    : report.getProposedValue();
+
+            if (fieldToApply != null && valueToApply != null && !valueToApply.isBlank()) {
+                applyCorrectionToFacility(report.getFacility(), fieldToApply, valueToApply);
+                report.setTargetField(fieldToApply);
+                report.setProposedValue(valueToApply);
+            }
+
+            report.setStatus(ReportStatus.APPROVED);
+            report.setRejectionReason(null);
+        }
+
+        report.setReviewedBy(admin);
+        report.setReviewedAt(Instant.now());
+
+        DataReport updated = dataReportRepository.save(report);
+        return dataReportMapper.toDetailDto(updated);
+    }
+
+    private void applyCorrectionToFacility(Facility facility, ReportTargetField field, String newValue) {
+        switch (field) {
+            case MAINTENANCE_STATUS -> facility.setMaintenanceStatus(newValue);
+            case OPENING_HOURS -> facility.setOpeningHours(newValue);
+        }
+        facilityRepository.save(facility);
+    }
+}

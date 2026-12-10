@@ -10,7 +10,7 @@ import sportspot.catalog.dto.FacilityFilterRequest;
 import sportspot.catalog.dto.FacilitySummaryDto;
 import sportspot.catalog.entity.Facility;
 import sportspot.catalog.entity.Sport;
-import sportspot.catalog.exception.ResourceNotFoundException;
+import sportspot.common.exception.ResourceNotFoundException;
 import sportspot.catalog.mapper.FacilityMapper;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.identity.model.AppUser;

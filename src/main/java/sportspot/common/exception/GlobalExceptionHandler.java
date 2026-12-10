@@ -1,4 +1,4 @@
-package sportspot.catalog.exception;
+package sportspot.common.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -51,5 +51,15 @@ public class GlobalExceptionHandler {
                 details
         );
         return ResponseEntity.badRequest().body(body);
+    }
+
+    @ExceptionHandler(BusinessRuleException.class)
+    public ResponseEntity<ApiErrorResponse> handleBusinessRule(BusinessRuleException ex) {
+        ApiErrorResponse body = new ApiErrorResponse(
+                ex.getCode(),
+                ex.getMessage(),
+                null
+        );
+        return ResponseEntity.status(ex.getStatus()).body(body);
     }
 }

@@ -8,6 +8,7 @@ import sportspot.catalog.dto.FacilitySummaryDto;
 import sportspot.catalog.entity.Facility;
 import sportspot.catalog.mapper.FacilityMapper;
 import sportspot.catalog.repository.FacilityRepository;
+import sportspot.common.exception.ResourceNotFoundException;
 
 import java.util.List;
 import java.util.UUID;
@@ -37,7 +38,7 @@ public class FacilityService {
 
     public FacilityDetailDto getFacilityById(UUID id) {
         Facility facility = facilityRepository.findActiveByIdWithDetails(id)
-                .orElseThrow(() -> new sportspot.catalog.exception.ResourceNotFoundException(
+                .orElseThrow(() -> new ResourceNotFoundException(
                         "FACILITY_NOT_FOUND",
                         "Спортен обект с идентификатор " + id + " не е намерен"
                 ));
