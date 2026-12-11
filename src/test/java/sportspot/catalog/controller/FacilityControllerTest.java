@@ -72,6 +72,7 @@ class FacilityControllerTest {
 
         mockMvc.perform(get("/api/v1/facilities/{id}", missingId))
                 .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
                 .andExpect(jsonPath("$.code").value("FACILITY_NOT_FOUND"))
                 .andExpect(jsonPath("$.message").value("Обектът не е намерен"));
     }
@@ -80,6 +81,17 @@ class FacilityControllerTest {
     void getFacilityById_withInvalidUuid_returns400() throws Exception {
         mockMvc.perform(get("/api/v1/facilities/{id}", "not-a-uuid"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
+                .andExpect(jsonPath("$.details.parameter").value("id"));
+    }
+
+    @Test
+    void getFacilitiesWithInvalidFilterTypeReturnsInvalidParameter() throws Exception {
+        mockMvc.perform(get("/api/v1/facilities").param("indoor", "not-a-boolean"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
+                .andExpect(jsonPath("$.details.indoor").isString());
     }
 }

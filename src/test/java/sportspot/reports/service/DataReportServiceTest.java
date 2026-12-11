@@ -248,6 +248,28 @@ class DataReportServiceTest {
     }
 
     @Test
+    void reviewReportRejectsCorrectionThatWouldExceedInheritedFacilityField() {
+        UUID reportId = UUID.randomUUID();
+        DataReport report = DataReport.builder()
+                .id(reportId).facility(publicFacility).reporter(player)
+                .targetField(ReportTargetField.MAINTENANCE_STATUS).proposedValue("ACTIVE")
+                .status(ReportStatus.OPEN).build();
+        var request = new ReviewDataReportRequest(ReviewDataReportRequest.ReviewDecision.APPROVED,
+                null, null, "x".repeat(51));
+        when(appUserRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
+        when(dataReportRepository.findByIdWithDetails(reportId)).thenReturn(Optional.of(report));
+
+        var error = assertThrows(BusinessRuleException.class,
+                () -> dataReportService.reviewReport(reportId, admin.getEmail(), request));
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatus());
+        assertEquals("INVALID_REPORT_CORRECTION", error.getCode());
+        assertEquals(ReportStatus.OPEN, report.getStatus());
+        assertEquals("ACTIVE", publicFacility.getMaintenanceStatus());
+        verify(facilityRepository, never()).save(any());
+        verify(dataReportRepository, never()).save(any());
+    }
+
+    @Test
     void reviewReport_whenAlreadyReviewed_throwsConflict() {
         UUID reportId = UUID.randomUUID();
         DataReport closedReport = DataReport.builder()

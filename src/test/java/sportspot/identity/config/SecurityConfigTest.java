@@ -1,17 +1,27 @@
 package sportspot.identity.config;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import jakarta.servlet.DispatcherType;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.hibernate.exception.ConstraintViolationException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
@@ -22,9 +32,13 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 import sportspot.admin.OwnerAdministrationController;
 import sportspot.admin.OwnerAdministrationService;
 import sportspot.booking.BookingDecision;
@@ -45,7 +59,10 @@ import sportspot.catalog.service.FacilityService;
 import sportspot.catalog.service.ManagedFacilityAccess;
 import sportspot.catalog.service.OwnerFacilityService;
 import sportspot.common.exception.BusinessRuleException;
+import sportspot.common.exception.ApiErrorController;
+import sportspot.common.exception.ResourceNotFoundException;
 import sportspot.identity.api.AuthController;
+import sportspot.identity.api.LoginRequest;
 import sportspot.identity.model.AppUser;
 import sportspot.identity.model.Role;
 import sportspot.identity.repository.AppUserRepository;
@@ -70,6 +87,8 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.startsWith;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -87,6 +106,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.request;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -97,7 +117,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
         CurrentAccountAccess.class, OwnerAdministrationService.class, OwnerFacilityService.class, FacilityMapper.class,
         BookingDecisionService.class, ManagedFacilityAccess.class, ExternalBlockService.class,
         DataReportService.class, DataReportMapper.class,
-        SecurityConfigTest.PlannedEndpoints.class})
+        ApiErrorController.class, SecurityConfigTest.PlannedEndpoints.class, SecurityConfigTest.ProxyValidatedEndpoint.class})
 class SecurityConfigTest {
     private static final String EMAIL = "player@example.test";
     private static final String PASSWORD = "TestPassword123!";
@@ -169,7 +189,239 @@ class SecurityConfigTest {
     void registrationReachesControllerWithoutToken() throws Exception {
         mvc.perform(post("/api/v1/auth/register").contentType(APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value("Invalid request fields"));
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(jsonPath("$.details.email").isString());
+    }
+
+    @Test
+    void requestParameterViolationsUseTheCommonValidationResponse() throws Exception {
+        mvc.perform(get("/api/v1/facilities/42/calendar").param("limit", "0"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.details.limit").isString());
+    }
+
+    @Test
+    void missingAndEmptyRequiredParametersHaveDistinctCodes() throws Exception {
+        String path = "/api/validation-test/required";
+        String token = "Bearer " + tokens.issue(player);
+        mvc.perform(get(path).header(AUTHORIZATION, token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("MISSING_PARAMETER"))
+                .andExpect(jsonPath("$.details.parameter").value("limit"));
+
+        mvc.perform(get(path).param("limit", "").header(AUTHORIZATION, token))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("INVALID_PARAMETER"))
+                .andExpect(jsonPath("$.details.parameter").value("limit"));
+    }
+
+    @Test
+    void unknownApiRouteReturnsSafeNotFoundResponse() throws Exception {
+        String path = "/api/v1/nonexistent-private-resource";
+        mvc.perform(get(path).header(AUTHORIZATION, "Bearer " + tokens.issue(player)))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.status").value(404))
+                .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"))
+                .andExpect(content().string(not(containsString(path))));
+    }
+
+    @Test
+    void unsupportedHttpMethodReturnsCommonErrorAndAllowedMethods() throws Exception {
+        mvc.perform(put("/api/v1/facilities").header(AUTHORIZATION, "Bearer " + tokens.issue(player)))
+                .andExpect(status().isMethodNotAllowed())
+                .andExpect(header().string("Allow", containsString("GET")))
+                .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(405))
+                .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"))
+                .andExpect(jsonPath("$.message").isString());
+    }
+
+    @Test
+    void unsupportedResponseFormatReturnsCommonError() throws Exception {
+        when(facilities.getFacilities(any())).thenReturn(List.of());
+        mvc.perform(get("/api/v1/facilities").accept(MediaType.APPLICATION_XML))
+                .andExpect(status().isNotAcceptable())
+                .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(406))
+                .andExpect(jsonPath("$.code").value("NOT_ACCEPTABLE"))
+                .andExpect(jsonPath("$.message").isString());
+    }
+
+    @Test
+    void unsupportedRequestMediaTypeReturnsCommonError() throws Exception {
+        mvc.perform(post("/api/v1/auth/login").contentType(MediaType.TEXT_PLAIN).content("plain text"))
+                .andExpect(status().isUnsupportedMediaType())
+                .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(415))
+                .andExpect(jsonPath("$.code").value("UNSUPPORTED_MEDIA_TYPE"))
+                .andExpect(jsonPath("$.message").isString());
+        verifyNoInteractions(users);
+    }
+
+    @Test
+    void temporaryServiceFailureReturnsCommonErrorWithoutInternalReason() throws Exception {
+        when(facilities.getFacilities(any())).thenThrow(
+                new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "internal service URL"));
+        mvc.perform(get("/api/v1/facilities"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(503))
+                .andExpect(jsonPath("$.code").value("SERVICE_UNAVAILABLE"))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(content().string(not(containsString("internal service URL"))));
+    }
+
+    @Test
+    void proxyValidatedParametersUseTheCommonValidationResponse() throws Exception {
+        mvc.perform(get("/api/validation-test/proxy").param("value", "private-value")
+                        .header(AUTHORIZATION, "Bearer " + tokens.issue(player)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.details.value").isString())
+                .andExpect(content().string(not(containsString("private-value"))));
+    }
+
+    @Test
+    void returnValueViolationRemainsASafeServerError() throws Exception {
+        mvc.perform(get("/api/validation-test/return-value").header(AUTHORIZATION, "Bearer " + tokens.issue(player)))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
+                .andExpect(jsonPath("$.details").isEmpty());
+    }
+
+    @Test
+    void malformedJsonOmitsParserDetailsAndRequestContent() throws Exception {
+        mvc.perform(post("/api/v1/auth/login").contentType(APPLICATION_JSON)
+                        .content("{\"password\":internal-secret}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.status").value(400))
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST_BODY"))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(content().string(not(containsString("internal-secret"))));
+    }
+
+    @Test
+    void unexpectedErrorReturnsSafeCommonBody() throws Exception {
+        when(facilities.getFacilities(any())).thenThrow(new IllegalStateException("internal database address"));
+        mvc.perform(get("/api/v1/facilities"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
+                .andExpect(jsonPath("$.message").isString())
+                .andExpect(content().string(not(containsString("internal database address"))))
+                .andExpect(jsonPath("$.trace").doesNotExist());
+    }
+
+    @Test
+    void domainErrorDoesNotExposeRawExceptionMessage() throws Exception {
+        UUID id = UUID.randomUUID();
+        when(facilities.getFacilityById(id)).thenThrow(new ResourceNotFoundException(
+                "FACILITY_NOT_FOUND", "SELECT password_hash FROM app_user WHERE access_token = 'private-token'"));
+        mvc.perform(get("/api/v1/facilities/{id}", id))
+                .andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("FACILITY_NOT_FOUND"))
+                .andExpect(content().string(not(containsString("password_hash"))))
+                .andExpect(content().string(not(containsString("private-token"))));
+    }
+
+    @Test
+    void errorDispatchIgnoresClientFlagsAndTechnicalAttributes() throws Exception {
+        mvc.perform(get("/error").param("trace", "true").param("message", "true").param("errors", "true")
+                        .with(request -> {
+                            request.setDispatcherType(DispatcherType.ERROR);
+                            request.setAttribute(RequestDispatcher.ERROR_STATUS_CODE, 500);
+                            request.setAttribute(RequestDispatcher.ERROR_MESSAGE, "internal SQL statement");
+                            request.setAttribute(RequestDispatcher.ERROR_EXCEPTION, new IllegalStateException("private token"));
+                            return request;
+                        }))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
+                .andExpect(jsonPath("$.trace").doesNotExist())
+                .andExpect(jsonPath("$.exception").doesNotExist())
+                .andExpect(content().string(not(containsString("internal SQL statement"))))
+                .andExpect(content().string(not(containsString("private token"))));
+    }
+
+    @Test
+    void interpolatedValidationMessageDoesNotEchoTheSubmittedSecret() throws Exception {
+        mvc.perform(post("/api/validation-test/sensitive")
+                        .header(AUTHORIZATION, "Bearer " + tokens.issue(player))
+                        .contentType(APPLICATION_JSON).content("""
+                                {"value":"submitted-secret"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.details.value").isString())
+                .andExpect(content().string(not(containsString("submitted-secret"))));
+    }
+
+    @Test
+    void accountEntityAndCredentialRequestsHidePasswordDataWhenSerialized() throws Exception {
+        assertThat(json.writeValueAsString(player)).doesNotContain("passwordHash", player.getPasswordHash());
+        var credentials = new LoginRequest(EMAIL, PASSWORD);
+        assertThat(json.writeValueAsString(credentials)).doesNotContain("password", PASSWORD);
+    }
+
+    @Test
+    void duplicateEmailKeepsDomainConflictCode() throws Exception {
+        mvc.perform(post("/api/v1/auth/register").contentType(APPLICATION_JSON).content("""
+                        {"email":"player@example.test","password":"TestPassword123!","displayName":"Test player"}
+                        """))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_REGISTERED"));
+    }
+
+    @Test
+    void databaseConflictsOmitInternalDetails() throws Exception {
+        when(facilities.getFacilities(any())).thenThrow(
+                new DataIntegrityViolationException("database failure",
+                        new SQLException("private_index_name", "23505")),
+                new OptimisticLockingFailureException("private_row_version"));
+        mvc.perform(get("/api/v1/facilities"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.code").value("CONFLICT"))
+                .andExpect(content().string(not(containsString("private_index_name"))));
+        mvc.perform(get("/api/v1/facilities"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"))
+                .andExpect(content().string(not(containsString("private_row_version"))));
+    }
+
+    @Test
+    void unexpectedIntegrityViolationStaysASafeServerError() throws Exception {
+        when(facilities.getFacilities(any())).thenThrow(new DataIntegrityViolationException("database failure",
+                new SQLException("private_not_null_column", "23502")));
+        mvc.perform(get("/api/v1/facilities"))
+                .andExpect(status().isInternalServerError())
+                .andExpect(jsonPath("$.status").value(500))
+                .andExpect(jsonPath("$.code").value("INTERNAL_SERVER_ERROR"))
+                .andExpect(content().string(not(containsString("private_not_null_column"))));
+    }
+
+    @Test
+    void serviceAccessDenialDistinguishesAnonymousAndAuthenticatedRequests() throws Exception {
+        when(facilities.getFacilities(any())).thenThrow(new AccessDeniedException("internal permission rule"));
+        mvc.perform(get("/api/v1/facilities"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(header().string(WWW_AUTHENTICATE, "Bearer"))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"));
+        mvc.perform(get("/api/v1/facilities").header(AUTHORIZATION, "Bearer " + tokens.issue(player)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
+                .andExpect(content().string(not(containsString("internal permission rule"))));
     }
 
     @Test
@@ -180,6 +432,11 @@ class SecurityConfigTest {
                                 """))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.account.role").value("PLAYER"))
+                .andExpect(jsonPath("$.account.password").doesNotExist())
+                .andExpect(jsonPath("$.account.passwordHash").doesNotExist())
+                .andExpect(content().string(not(containsString(PASSWORD))))
+                .andExpect(content().string(not(containsString(player.getPasswordHash()))))
+                .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(header().doesNotExist("Set-Cookie"))
                 .andReturn();
         String accessToken = json.readTree(result.getResponse().getContentAsString()).get("accessToken").asText();
@@ -196,7 +453,9 @@ class SecurityConfigTest {
                         .content("""
                                 {"email":"player@example.test","password":"TestPassword123!"}
                                 """))
-                .andExpect(status().isUnauthorized());
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
     }
 
     @Test
@@ -412,19 +671,44 @@ class SecurityConfigTest {
         mvc.perform(remove).andExpect(status().isNotFound());
     }
 
-    @Test
-    void externalBlockRequiresIncreasingInterval() throws Exception {
+    @ParameterizedTest
+    @CsvSource({
+            "2027-01-15T10:00:00Z, 2027-01-15T09:00:00Z, INVALID_BLOCK_INTERVAL",
+            "2027-01-15T10:00:00+02:00, 2027-01-15T08:00:00Z, INVALID_BLOCK_INTERVAL",
+            "2027-01-15T10:00:00.000000001Z, 2027-01-15T10:00:00.000000002Z, INVALID_TIME_PRECISION"
+    })
+    void externalBlockRequiresRepresentablePositiveDuration(String start, String end, String code) throws Exception {
         UUID facilityId = UUID.randomUUID();
         player.setRole(Role.OWNER);
         when(facilityRepository.findByIdForUpdate(facilityId)).thenReturn(Optional.of(
                 Facility.builder().id(facilityId).managementType("MANAGED").owner(player).build()));
         mvc.perform(post("/api/v1/owner/facilities/{id}/blocks", facilityId)
                         .header(AUTHORIZATION, "Bearer " + tokens.issue(player))
-                        .contentType(APPLICATION_JSON).content("""
-                                {"startAt":"2027-01-15T10:00:00Z","endAt":"2027-01-15T09:00:00Z"}
-                                """))
-                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_BLOCK_INTERVAL"));
+                        .contentType(APPLICATION_JSON)
+                        .content(json.writeValueAsString(java.util.Map.of("startAt", start, "endAt", end))))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value(code));
         verify(calendarEntries, never()).saveAndFlush(any(CalendarEntry.class));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "\"2027-02-29T10:00:00Z\"",
+            "\"2027-01-15T25:00:00Z\"",
+            "\"2027-01-15T10:00:00\"",
+            "\"2027-01-15\"",
+            "\"+10000-01-15T10:00:00Z\"",
+            "1800000000"
+    })
+    void externalBlockRejectsInvalidCalendarTimestamps(String invalidStart) throws Exception {
+        player.setRole(Role.OWNER);
+        mvc.perform(post("/api/v1/owner/facilities/{id}/blocks", UUID.randomUUID())
+                        .header(AUTHORIZATION, "Bearer " + tokens.issue(player))
+                        .contentType(APPLICATION_JSON).content("""
+                                {"startAt":%s,"endAt":"2027-01-15T11:00:00Z"}
+                                """.formatted(invalidStart)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST_BODY"));
+        verifyNoInteractions(calendarEntries);
     }
 
     @Test
@@ -655,6 +939,8 @@ class SecurityConfigTest {
     void protectedRoutesChallengeAnonymousRequests(String method, String path) throws Exception {
         mvc.perform(request(HttpMethod.valueOf(method), path))
                 .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.code").value("UNAUTHORIZED"))
                 .andExpect(header().string(WWW_AUTHENTICATE, startsWith("Bearer")));
     }
 
@@ -681,6 +967,8 @@ class SecurityConfigTest {
                         .header("Origin", "https://unconfigured.example")
                         .header("Access-Control-Request-Method", "POST"))
                 .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"))
                 .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
     }
 
@@ -695,13 +983,18 @@ class SecurityConfigTest {
                 .andExpect(status().isOk());
         player.setRole(denied);
         mvc.perform(request(HttpMethod.valueOf(method), path).header(AUTHORIZATION, "Bearer " + tokens.issue(player)))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.status").value(403))
+                .andExpect(jsonPath("$.code").value("FORBIDDEN"));
     }
 
     private void assertInvalidToken(String token) throws Exception {
         mvc.perform(get("/api/weather/Sofia").header(AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isUnauthorized())
-                .andExpect(header().string(WWW_AUTHENTICATE, startsWith("Bearer error=\"invalid_token\"")));
+                .andExpect(header().string(WWW_AUTHENTICATE, "Bearer error=\"invalid_token\""))
+                .andExpect(jsonPath("$.status").value(401))
+                .andExpect(jsonPath("$.code").value("INVALID_TOKEN"))
+                .andExpect(content().string(not(containsString(token))));
     }
 
     private String signedToken(String issuer, Instant expiresAt) {
@@ -716,16 +1009,47 @@ class SecurityConfigTest {
 
     @RestController
     static class PlannedEndpoints {
-        @GetMapping({"/actuator/health", "/api/v1/facilities/{id}/calendar",
+        @GetMapping({"/actuator/health",
                 "/api/v1/facilities/{id}/private", "/api/v1/invites/{token}", "/api/v1/invites/{token}/private"})
         String read() {
             return "OK";
         }
+
+        @GetMapping("/api/v1/facilities/{id}/calendar")
+        String calendar(@RequestParam(defaultValue = "1") @Min(1) int limit) {
+            return "OK";
+        }
+
+        @GetMapping("/api/validation-test/return-value")
+        @NotBlank
+        String invalidReturnValue() {
+            return "";
+        }
+
+        @GetMapping("/api/validation-test/required")
+        Integer required(@RequestParam Integer limit) {
+            return limit;
+        }
+
+        @PostMapping("/api/validation-test/sensitive")
+        void sensitive(@Valid @RequestBody SensitiveRequest request) {
+        }
+
+        record SensitiveRequest(@Size(min = 60, message = "Rejected: ${validatedValue}") String value) {}
 
         @PostMapping({"/api/v1/search", "/api/v1/events", "/api/v1/facilities/{id}/bookings"})
         String create() {
             return "OK";
         }
 
+    }
+
+    @RestController
+    @Validated
+    static class ProxyValidatedEndpoint {
+        @GetMapping("/api/validation-test/proxy")
+        public String read(@RequestParam @Size(min = 30) String value) {
+            return "OK";
+        }
     }
 }

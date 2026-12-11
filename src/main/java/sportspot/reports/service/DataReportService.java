@@ -74,13 +74,17 @@ public class DataReportService {
             );
         }
 
+        if (!request.isProposedValueValid()) {
+            throw invalidCorrection();
+        }
+
         DataReport report = DataReport.builder()
                 .facility(facility)
                 .reporter(reporter)
                 .category(request.category().trim())
                 .description(request.description().trim())
                 .targetField(request.targetField())
-                .proposedValue(request.proposedValue() != null ? request.proposedValue().trim() : null)
+                .proposedValue(request.targetField() != null ? request.proposedValue().strip() : null)
                 .status(ReportStatus.OPEN)
                 .build();
 
@@ -140,14 +144,18 @@ public class DataReportService {
             ReportTargetField fieldToApply = request.targetField() != null
                     ? request.targetField()
                     : report.getTargetField();
-            String valueToApply = (request.proposedValue() != null && !request.proposedValue().isBlank())
-                    ? request.proposedValue().trim()
+            String valueToApply = request.proposedValue() != null
+                    ? request.proposedValue().strip()
                     : report.getProposedValue();
 
-            if (fieldToApply != null && valueToApply != null && !valueToApply.isBlank()) {
-                applyCorrectionToFacility(report.getFacility(), fieldToApply, valueToApply);
+            if (fieldToApply != null || request.proposedValue() != null) {
+                if (fieldToApply == null || !fieldToApply.acceptsValue(valueToApply)) {
+                    throw invalidCorrection();
+                }
+                String normalizedValue = valueToApply.strip();
+                applyCorrectionToFacility(report.getFacility(), fieldToApply, normalizedValue);
                 report.setTargetField(fieldToApply);
-                report.setProposedValue(valueToApply);
+                report.setProposedValue(normalizedValue);
             }
 
             report.setStatus(ReportStatus.APPROVED);
@@ -159,6 +167,11 @@ public class DataReportService {
 
         DataReport updated = dataReportRepository.save(report);
         return dataReportMapper.toDetailDto(updated);
+    }
+
+    private static BusinessRuleException invalidCorrection() {
+        return new BusinessRuleException("INVALID_REPORT_CORRECTION",
+                "Посочете поле и допустима стойност за корекция.", HttpStatus.BAD_REQUEST);
     }
 
     private AppUser requireActiveAdmin(String email) {

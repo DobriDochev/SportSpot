@@ -10,7 +10,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.web.server.ResponseStatusException;
+import sportspot.common.exception.BusinessRuleException;
 import sportspot.identity.model.AppUser;
 import sportspot.identity.model.Role;
 import sportspot.identity.repository.AppUserRepository;
@@ -85,15 +85,16 @@ public class AccountService {
 
     private static void validatePasswordLength(String password) {
         if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password exceeds 72 UTF-8 bytes");
+            throw new BusinessRuleException("INVALID_PASSWORD_LENGTH",
+                    "Паролата може да заема най-много 72 байта в UTF-8.", HttpStatus.BAD_REQUEST);
         }
     }
 
-    private static ResponseStatusException duplicateEmail() {
-        return new ResponseStatusException(HttpStatus.CONFLICT, "Email is already registered");
+    private static BusinessRuleException duplicateEmail() {
+        return new BusinessRuleException("EMAIL_ALREADY_REGISTERED", "Имейлът вече е регистриран.", HttpStatus.CONFLICT);
     }
 
-    private static ResponseStatusException invalidCredentials() {
-        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
+    private static BusinessRuleException invalidCredentials() {
+        return new BusinessRuleException("INVALID_CREDENTIALS", "Невалиден имейл или парола.", HttpStatus.UNAUTHORIZED);
     }
 }

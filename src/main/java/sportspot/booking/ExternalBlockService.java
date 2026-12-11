@@ -16,6 +16,7 @@ import java.util.UUID;
 @Service
 @PreAuthorize("hasRole('OWNER')")
 public class ExternalBlockService {
+    private static final int NANOS_PER_MICROSECOND = 1_000;
     private final CalendarEntryRepository entries;
     private final ManagedFacilityAccess access;
 
@@ -29,9 +30,13 @@ public class ExternalBlockService {
                                 String externalReference) {
         UUID ownerId = access.requireActiveOwner();
         access.lockOwnedFacility(facilityId, ownerId);
-        if (!endAt.isAfter(startAt)) {
+        if (startAt == null || endAt == null || !endAt.isAfter(startAt)) {
             throw new BusinessRuleException("INVALID_BLOCK_INTERVAL",
-                    "The block end must be after its start", HttpStatus.BAD_REQUEST);
+                    "Посочете начало и край на блокировката. Краят трябва да е след началото.", HttpStatus.BAD_REQUEST);
+        }
+        if (startAt.getNano() % NANOS_PER_MICROSECOND != 0 || endAt.getNano() % NANOS_PER_MICROSECOND != 0) {
+            throw new BusinessRuleException("INVALID_TIME_PRECISION",
+                    "Посочете времето с точност до микросекунди.", HttpStatus.BAD_REQUEST);
         }
 
         var block = CalendarEntry.externalBlock(facilityId, ownerId, startAt, endAt, externalReference);

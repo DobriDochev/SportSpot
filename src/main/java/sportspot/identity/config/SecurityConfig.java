@@ -1,5 +1,6 @@
 package sportspot.identity.config;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.DispatcherType;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -19,14 +20,19 @@ import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
-import org.springframework.security.oauth2.server.resource.web.BearerTokenAuthenticationEntryPoint;
-import org.springframework.security.oauth2.server.resource.web.access.BearerTokenAccessDeniedHandler;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.DefaultCorsProcessor;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import org.springframework.web.filter.CorsFilter;
+import sportspot.common.dto.ApiErrorResponse;
 import sportspot.identity.repository.AppUserRepository;
 
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
@@ -74,23 +80,33 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http, CorsConfigurationSource corsConfigurationSource)
+    public SecurityFilterChain securityFilterChain(HttpSecurity http, CorsConfigurationSource corsConfigurationSource,
+                                                    ObjectMapper json, ApiSecurityErrors securityErrors)
             throws Exception {
         var authorities = new JwtGrantedAuthoritiesConverter();
         authorities.setAuthorityPrefix("");
         var jwtAuthentication = new JwtAuthenticationConverter();
         jwtAuthentication.setJwtGrantedAuthoritiesConverter(authorities);
+        var cors = new CorsFilter(corsConfigurationSource);
+        cors.setCorsProcessor(new DefaultCorsProcessor() {
+            @Override
+            protected void rejectRequest(ServerHttpResponse response) throws IOException {
+                response.setStatusCode(HttpStatus.FORBIDDEN);
+                response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
+                json.writeValue(response.getBody(), ApiErrorResponse.forStatus(HttpStatus.FORBIDDEN));
+            }
+        });
 
         http
-                .cors(cors -> cors.configurationSource(corsConfigurationSource))
+                .addFilterAt(cors, CorsFilter.class)
                 // Credentials are sent explicitly in the Authorization header.
                 .csrf(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .sessionManagement(sm -> sm.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .exceptionHandling(errors -> errors
-                        .authenticationEntryPoint(new BearerTokenAuthenticationEntryPoint())
-                        .accessDeniedHandler(new BearerTokenAccessDeniedHandler()))
+                        .authenticationEntryPoint(securityErrors)
+                        .accessDeniedHandler(securityErrors))
                 .authorizeHttpRequests(auth -> auth
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET, "/actuator/health").permitAll()
@@ -105,8 +121,10 @@ public class SecurityConfig {
                                 "/api/v1/facilities/{id}/reports").hasRole("PLAYER")
                         .anyRequest().authenticated()
                 )
-                .oauth2ResourceServer(resource -> resource.jwt(
-                        jwt -> jwt.jwtAuthenticationConverter(jwtAuthentication)));
+                .oauth2ResourceServer(resource -> resource
+                        .authenticationEntryPoint(securityErrors)
+                        .accessDeniedHandler(securityErrors)
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthentication)));
 
         return http.build();
     }

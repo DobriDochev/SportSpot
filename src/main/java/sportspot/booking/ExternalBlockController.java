@@ -1,5 +1,6 @@
 package sportspot.booking;
 
+import com.fasterxml.jackson.databind.annotation.JsonDeserialize;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import sportspot.common.validation.TextCharacters;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -39,8 +41,11 @@ public class ExternalBlockController {
         blocks.remove(facilityId, blockId);
     }
 
-    public record CreateBlockRequest(@NotNull Instant startAt, @NotNull Instant endAt,
-                                     @Size(max = 255) String externalReference) {}
+    public record CreateBlockRequest(
+            @NotNull @JsonDeserialize(using = CalendarTimestampDeserializer.class) Instant startAt,
+            @NotNull @JsonDeserialize(using = CalendarTimestampDeserializer.class) Instant endAt,
+            @Size(max = 255) @TextCharacters String externalReference
+    ) {}
 
     public record BlockResponse(UUID blockId, UUID facilityId, Instant startAt, Instant endAt, String status,
                                 String externalReference) {}

@@ -2,6 +2,8 @@ package sportspot.reports.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -28,12 +30,14 @@ import sportspot.reports.service.DataReportService;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -147,6 +151,36 @@ public class DataReportControllerTest {
                 .andExpect(status().isForbidden());
     }
 
+    @ParameterizedTest
+    @WithMockUser(username = "player@sportspot.bg", roles = "PLAYER")
+    @CsvSource(delimiter = '|', textBlock = """
+            category | {"category":" ","description":"Valid description"}
+            description | {"category":"MAINTENANCE_ISSUE","description":"  "}
+            proposedValueValid | {"category":"MAINTENANCE_ISSUE","description":"Valid description","targetField":"MAINTENANCE_STATUS"}
+            proposedValueValid | {"category":"MAINTENANCE_ISSUE","description":"Valid description","proposedValue":"ACTIVE"}
+            """)
+    void invalidReportFieldsAreRejectedBeforeProcessing(String field, String payload) throws Exception {
+        mockMvc.perform(post("/api/v1/facilities/{id}/reports", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON).content(payload))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.details." + field).isString());
+        verifyNoInteractions(dataReportService);
+    }
+
+    @Test
+    @WithMockUser(username = "player@sportspot.bg", roles = "PLAYER")
+    void reportTextRejectsControlCharactersAndOversizedFields() throws Exception {
+        var payload = Map.of("category", "a".repeat(51), "description", "Some text" + (char) 0);
+        mockMvc.perform(post("/api/v1/facilities/{id}/reports", UUID.randomUUID())
+                        .contentType(MediaType.APPLICATION_JSON).content(objectMapper.writeValueAsString(payload)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.details.category").isString())
+                .andExpect(jsonPath("$.details.description").isString());
+        verifyNoInteractions(dataReportService);
+    }
+
     @Test
     @WithMockUser(username = "admin@sportspot.bg", roles = "ADMIN")
     public void getAllReports_asAdmin_returns200() throws Exception {
@@ -186,6 +220,7 @@ public class DataReportControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(invalidRequest)))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
+                .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                .andExpect(jsonPath("$.details.rejectionReasonValid").isString());
     }
 }
