@@ -1,6 +1,7 @@
 package sportspot.reports.service;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sportspot.catalog.entity.Facility;
@@ -27,6 +28,7 @@ import java.util.UUID;
 @Service
 @Transactional(readOnly = true)
 public class DataReportService {
+    private static final String ADMIN_ACCESS = "hasRole('ADMIN') and #adminEmail == authentication.name";
 
     private final DataReportRepository dataReportRepository;
     private final FacilityRepository facilityRepository;
@@ -86,13 +88,17 @@ public class DataReportService {
         return dataReportMapper.toDetailDto(saved);
     }
 
-    public List<DataReportSummaryDto> getAllReports(ReportStatus status) {
+    @PreAuthorize(ADMIN_ACCESS)
+    public List<DataReportSummaryDto> getAllReports(ReportStatus status, String adminEmail) {
+        requireActiveAdmin(adminEmail);
         return dataReportRepository.findAllWithDetailsByStatus(status).stream()
                 .map(dataReportMapper::toSummaryDto)
                 .toList();
     }
 
-    public DataReportDetailDto getReportById(UUID reportId) {
+    @PreAuthorize(ADMIN_ACCESS)
+    public DataReportDetailDto getReportById(UUID reportId, String adminEmail) {
+        requireActiveAdmin(adminEmail);
         DataReport report = dataReportRepository.findByIdWithDetails(reportId)
                 .orElseThrow(() -> new ResourceNotFoundException(
                         "REPORT_NOT_FOUND",
@@ -101,18 +107,10 @@ public class DataReportService {
         return dataReportMapper.toDetailDto(report);
     }
 
+    @PreAuthorize(ADMIN_ACCESS)
     @Transactional
-    public DataReportDetailDto reviewReport(UUID reportId, UUID adminId, ReviewDataReportRequest request) {
-        AppUser admin = appUserRepository.findById(adminId)
-                .orElseThrow(() -> new ResourceNotFoundException("USER_NOT_FOUND", "Потребителят не е намерен"));
-
-        if (admin.getRole() != Role.ADMIN) {
-            throw new BusinessRuleException(
-                    "FORBIDDEN_ROLE",
-                    "Само потребители с роля ADMIN могат да разглеждат и обработват сигнали",
-                    HttpStatus.FORBIDDEN
-            );
-        }
+    public DataReportDetailDto reviewReport(UUID reportId, String adminEmail, ReviewDataReportRequest request) {
+        AppUser admin = requireActiveAdmin(adminEmail);
 
         DataReport report = dataReportRepository.findByIdWithDetails(reportId)
                 .orElseThrow(() -> new ResourceNotFoundException(
@@ -161,6 +159,14 @@ public class DataReportService {
 
         DataReport updated = dataReportRepository.save(report);
         return dataReportMapper.toDetailDto(updated);
+    }
+
+    private AppUser requireActiveAdmin(String email) {
+        return appUserRepository.findByEmail(email)
+                .filter(account -> account.isActive() && account.getRole() == Role.ADMIN)
+                .orElseThrow(() -> new BusinessRuleException("FORBIDDEN_ROLE",
+                        "Само активен администратор може да разглежда и обработва сигнали",
+                        HttpStatus.FORBIDDEN));
     }
 
     private void applyCorrectionToFacility(Facility facility, ReportTargetField field, String newValue) {

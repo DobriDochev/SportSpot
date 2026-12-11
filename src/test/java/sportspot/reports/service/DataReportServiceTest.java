@@ -198,12 +198,12 @@ class DataReportServiceTest {
                 null
         );
 
-        when(appUserRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+        when(appUserRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
         when(dataReportRepository.findByIdWithDetails(reportId)).thenReturn(Optional.of(openReport));
         when(facilityRepository.save(any(Facility.class))).thenAnswer(inv -> inv.getArgument(0));
         when(dataReportRepository.save(any(DataReport.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        DataReportDetailDto reviewed = dataReportService.reviewReport(reportId, admin.getId(), request);
+        DataReportDetailDto reviewed = dataReportService.reviewReport(reportId, admin.getEmail(), request);
 
         assertEquals(ReportStatus.APPROVED, reviewed.status());
         assertEquals("UNDER_MAINTENANCE", publicFacility.getMaintenanceStatus());
@@ -235,11 +235,11 @@ class DataReportServiceTest {
                 null
         );
 
-        when(appUserRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+        when(appUserRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
         when(dataReportRepository.findByIdWithDetails(reportId)).thenReturn(Optional.of(openReport));
         when(dataReportRepository.save(any(DataReport.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        DataReportDetailDto reviewed = dataReportService.reviewReport(reportId, admin.getId(), request);
+        DataReportDetailDto reviewed = dataReportService.reviewReport(reportId, admin.getEmail(), request);
 
         assertEquals(ReportStatus.REJECTED, reviewed.status());
         assertEquals("Проверено на място — работното време остава 07:00 - 22:00", reviewed.rejectionReason());
@@ -267,12 +267,12 @@ class DataReportServiceTest {
                 null
         );
 
-        when(appUserRepository.findById(admin.getId())).thenReturn(Optional.of(admin));
+        when(appUserRepository.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
         when(dataReportRepository.findByIdWithDetails(reportId)).thenReturn(Optional.of(closedReport));
 
         BusinessRuleException ex = assertThrows(
                 BusinessRuleException.class,
-                () -> dataReportService.reviewReport(reportId, admin.getId(), request)
+                () -> dataReportService.reviewReport(reportId, admin.getEmail(), request)
         );
 
         assertEquals("REPORT_ALREADY_REVIEWED", ex.getCode());

@@ -1,6 +1,8 @@
 package sportspot.catalog.repository;
 
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -13,6 +15,10 @@ import java.util.UUID;
 @Repository
 public interface FacilityRepository extends JpaRepository<Facility, UUID> {
     boolean existsByName(String name);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select f from Facility f where f.id = :id")
+    Optional<Facility> findByIdForUpdate(@Param("id") UUID id);
 
     @Query("""
         SELECT DISTINCT f

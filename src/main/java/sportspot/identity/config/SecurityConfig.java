@@ -65,7 +65,7 @@ public class SecurityConfig {
     CorsConfigurationSource corsConfigurationSource(@Value("${sportspot.security.allowed-origins}") List<String> origins) {
         var cors = new CorsConfiguration();
         cors.setAllowedOrigins(origins);
-        cors.setAllowedMethods(List.of("GET", "POST", "PATCH"));
+        cors.setAllowedMethods(List.of("GET", "POST", "PATCH", "PUT", "DELETE"));
         cors.setAllowedHeaders(List.of(HttpHeaders.AUTHORIZATION, HttpHeaders.CONTENT_TYPE));
         cors.setExposedHeaders(List.of(HttpHeaders.WWW_AUTHENTICATE));
         var source = new UrlBasedCorsConfigurationSource();

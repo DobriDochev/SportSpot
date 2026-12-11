@@ -164,7 +164,7 @@ public class DataReportControllerTest {
                 Instant.now()
         );
 
-        when(dataReportService.getAllReports(ReportStatus.OPEN)).thenReturn(List.of(summary));
+        when(dataReportService.getAllReports(ReportStatus.OPEN, "admin@sportspot.bg")).thenReturn(List.of(summary));
 
         mockMvc.perform(get("/api/v1/admin/reports").param("status", "OPEN"))
                 .andExpect(status().isOk())

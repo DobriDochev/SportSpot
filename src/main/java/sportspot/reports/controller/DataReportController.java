@@ -46,15 +46,16 @@ public class DataReportController {
     @GetMapping("/admin/reports")
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<List<DataReportSummaryDto>> getAllReports(
-            @RequestParam(required = false) ReportStatus status
+            @RequestParam(required = false) ReportStatus status, Authentication authentication
     ) {
-        return ResponseEntity.ok(dataReportService.getAllReports(status));
+        return ResponseEntity.ok(dataReportService.getAllReports(status, authentication.getName()));
     }
 
     @GetMapping("/admin/reports/{id}")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<DataReportDetailDto> getReportById(@PathVariable("id") UUID reportId) {
-        return ResponseEntity.ok(dataReportService.getReportById(reportId));
+    public ResponseEntity<DataReportDetailDto> getReportById(@PathVariable("id") UUID reportId,
+                                                           Authentication authentication) {
+        return ResponseEntity.ok(dataReportService.getReportById(reportId, authentication.getName()));
     }
 
     @PatchMapping("/admin/reports/{id}")
@@ -64,8 +65,7 @@ public class DataReportController {
             @Valid @RequestBody ReviewDataReportRequest request,
             Authentication authentication
     ) {
-        AppUser admin = resolveCurrentUser(authentication);
-        DataReportDetailDto reviewed = dataReportService.reviewReport(reportId, admin.getId(), request);
+        DataReportDetailDto reviewed = dataReportService.reviewReport(reportId, authentication.getName(), request);
         return ResponseEntity.ok(reviewed);
     }
 

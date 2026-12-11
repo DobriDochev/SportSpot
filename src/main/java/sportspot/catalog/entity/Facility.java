@@ -2,6 +2,7 @@ package sportspot.catalog.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.DynamicUpdate;
 import sportspot.identity.model.AppUser;
 
 import java.util.HashSet;
@@ -9,6 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 
 @Entity
+@DynamicUpdate
 @Table(name = "facility")
 @Getter
 @Setter
