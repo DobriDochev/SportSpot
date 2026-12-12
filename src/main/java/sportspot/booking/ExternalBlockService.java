@@ -10,6 +10,7 @@ import sportspot.catalog.service.ManagedFacilityAccess;
 import sportspot.common.exception.BusinessRuleException;
 import sportspot.common.exception.ResourceNotFoundException;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -37,6 +38,18 @@ public class ExternalBlockService {
         if (startAt.getNano() % NANOS_PER_MICROSECOND != 0 || endAt.getNano() % NANOS_PER_MICROSECOND != 0) {
             throw new BusinessRuleException("INVALID_TIME_PRECISION",
                     "Посочете времето с точност до микросекунди.", HttpStatus.BAD_REQUEST);
+        }
+        try {
+            CalendarEntryValidator validator = new CalendarEntryValidator(
+                    Clock.systemUTC(),
+                    id -> {
+                        access.lockOwnedFacility(id, ownerId);
+                        return true;
+                    }
+            );
+            validator.validate(facilityId, startAt, endAt);
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessRuleException("INVALID_BLOCK_INTERVAL", ex.getMessage(), HttpStatus.BAD_REQUEST);
         }
 
         var block = CalendarEntry.externalBlock(facilityId, ownerId, startAt, endAt, externalReference);
