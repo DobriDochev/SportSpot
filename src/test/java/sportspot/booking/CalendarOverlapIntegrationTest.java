@@ -12,6 +12,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import sportspot.common.exception.BusinessRuleException;
+import sportspot.events.CommunityEventService;
 
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -27,6 +28,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -45,6 +47,9 @@ class CalendarOverlapIntegrationTest {
 
     @Autowired
     private PublicCalendarService publicCalendarService;
+
+    @Autowired
+    private CommunityEventService communityEventService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -87,6 +92,7 @@ class CalendarOverlapIntegrationTest {
     @AfterEach
     void tearDown() {
         SecurityContextHolder.clearContext();
+        jdbcTemplate.update("DELETE FROM community_event WHERE facility_id = ?", facilityId);
         jdbcTemplate.update("DELETE FROM calendar_entry WHERE facility_id = ?", facilityId);
         jdbcTemplate.update("DELETE FROM facility WHERE id = ?", facilityId);
         jdbcTemplate.update("DELETE FROM app_user WHERE id IN (?, ?, ?)", ownerId, playerId, player2Id);
@@ -317,5 +323,151 @@ class CalendarOverlapIntegrationTest {
                         && !slot.endAt().isBefore(endAt)
         );
         assertTrue(foundBlock);
+    }
+
+    @Test
+    void expiredPendingBookingNoLongerBlocksCalendarOrNewBooking() {
+        Instant startAt = Instant.now().plus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+        Instant endAt = startAt.plus(Duration.ofHours(1));
+        Instant expiredAt = Instant.now().minus(Duration.ofMinutes(5));
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO calendar_entry (
+                    id, facility_id, created_by, kind, start_at, end_at, status, expires_at
+                ) VALUES (?, ?, ?, 'BOOKING', ?, ?, 'PENDING', ?)
+                """,
+                UUID.randomUUID(), facilityId, playerId,
+                Timestamp.from(startAt),
+                Timestamp.from(endAt),
+                Timestamp.from(expiredAt)
+        );
+
+        FacilityCalendarResponse calendar = publicCalendarService.getPublicCalendar(
+                facilityId,
+                startAt.minus(Duration.ofHours(1)),
+                endAt.plus(Duration.ofHours(1))
+        );
+        boolean stillBlocking = calendar.busySlots().stream().anyMatch(slot ->
+                "BOOKING".equalsIgnoreCase(slot.kind())
+                        && "PENDING".equalsIgnoreCase(slot.status())
+                        && !slot.startAt().isAfter(startAt)
+                        && !slot.endAt().isBefore(endAt)
+        );
+        assertFalse(stillBlocking);
+
+        authenticateAs(player2Id, "PLAYER");
+        try {
+            CalendarEntry newBooking = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
+            assertEquals("PENDING", newBooking.getStatus());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void finishedCommunityEventsAreDeactivatedWithoutAffectingCalendarEntries() {
+        UUID sportId = UUID.randomUUID();
+        UUID eventId = UUID.randomUUID();
+        Instant pastStart = Instant.now().minus(Duration.ofHours(3));
+        Instant pastEnd = Instant.now().minus(Duration.ofHours(2));
+
+        jdbcTemplate.update(
+                "INSERT INTO sport (id, code, name) VALUES (?, ?, ?)",
+                sportId, "TEST_SP_" + sportId.toString().substring(0, 8), "Test Sport"
+        );
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO community_event (
+                    id, facility_id, sport_id, organizer_id, title, start_at, end_at,
+                    invite_token_hash, expires_at, status, active
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', true)
+                """,
+                eventId,
+                facilityId,
+                sportId,
+                playerId,
+                "Finished Match",
+                Timestamp.from(pastStart),
+                Timestamp.from(pastEnd),
+                "hash-" + eventId,
+                Timestamp.from(pastEnd)
+        );
+
+        Integer calendarCountBefore = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM calendar_entry WHERE facility_id = ?",
+                Integer.class,
+                facilityId
+        );
+
+        communityEventService.expireFinishedEvents();
+
+        Boolean activeAfter = jdbcTemplate.queryForObject(
+                "SELECT active FROM community_event WHERE id = ?",
+                Boolean.class,
+                eventId
+        );
+        assertEquals(Boolean.FALSE, activeAfter);
+
+        String statusAfter = jdbcTemplate.queryForObject(
+                "SELECT status FROM community_event WHERE id = ?",
+                String.class,
+                eventId
+        );
+        assertEquals("EXPIRED", statusAfter);
+
+        Integer calendarCountAfter = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM calendar_entry WHERE facility_id = ?",
+                Integer.class,
+                facilityId
+        );
+        assertEquals(calendarCountBefore, calendarCountAfter);
+
+        jdbcTemplate.update("DELETE FROM community_event WHERE id = ?", eventId);
+        jdbcTemplate.update("DELETE FROM sport WHERE id = ?", sportId);
+    }
+
+    @Test
+    void fiveDayPublicCalendarLoadsWithin500Milliseconds() {
+        Instant from = Instant.now().plus(1, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+        Instant to = from.plus(Duration.ofDays(5));
+
+        for (int day = 0; day < 5; day++) {
+            for (int hour = 0; hour < 4; hour++) {
+                Instant slotStart = from.plus(Duration.ofDays(day)).plus(Duration.ofHours(hour * 3L));
+                Instant slotEnd = slotStart.plus(Duration.ofHours(1));
+                String kind = (day + hour) % 2 == 0 ? "BOOKING" : "EXTERNAL_BLOCK";
+                String status = "BOOKING".equals(kind) ? "CONFIRMED" : "ACTIVE";
+                UUID createdBy = "BOOKING".equals(kind) ? playerId : ownerId;
+
+                jdbcTemplate.update(
+                        """
+                        INSERT INTO calendar_entry (
+                            id, facility_id, created_by, kind, start_at, end_at, status, expires_at
+                        ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL)
+                        """,
+                        UUID.randomUUID(),
+                        facilityId,
+                        createdBy,
+                        kind,
+                        Timestamp.from(slotStart),
+                        Timestamp.from(slotEnd),
+                        status
+                );
+            }
+        }
+
+        publicCalendarService.getPublicCalendar(facilityId, from, to);
+
+        long startNs = System.nanoTime();
+        FacilityCalendarResponse response = publicCalendarService.getPublicCalendar(facilityId, from, to);
+        long elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startNs);
+
+        assertTrue(response.busySlots().size() >= 20);
+        assertTrue(
+                elapsedMs < 500L,
+                "5-day calendar took " + elapsedMs + " ms, expected < 500 ms"
+        );
     }
 }
