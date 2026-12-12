@@ -8,6 +8,7 @@ import sportspot.catalog.service.ManagedFacilityAccess;
 import sportspot.common.exception.BusinessRuleException;
 import sportspot.common.exception.ResourceNotFoundException;
 
+import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -32,6 +33,18 @@ public class BookingDecisionService {
         if (!"PENDING".equals(booking.getStatus()) || (expiresAt != null && !expiresAt.isAfter(Instant.now()))) {
             throw new BusinessRuleException("BOOKING_NOT_PENDING",
                     "Only unexpired pending bookings can be decided", HttpStatus.CONFLICT);
+        }
+        try {
+            CalendarEntryValidator validator = new CalendarEntryValidator(
+                    Clock.systemUTC(),
+                    id -> {
+                        access.lockOwnedFacility(id, ownerId);
+                        return true;
+                    }
+            );
+            validator.validate(booking.getFacilityId(), booking.getStartAt(), booking.getEndAt());
+        } catch (IllegalArgumentException ex) {
+            throw new BusinessRuleException("INVALID_BOOKING_INTERVAL", ex.getMessage(), HttpStatus.BAD_REQUEST);
         }
         booking.decide(decision);
     }
