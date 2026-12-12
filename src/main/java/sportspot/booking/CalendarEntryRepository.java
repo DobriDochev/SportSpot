@@ -7,10 +7,13 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 public interface CalendarEntryRepository extends JpaRepository<CalendarEntry, UUID> {
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from CalendarEntry e where e.id = :id and e.kind = 'BOOKING'")
     Optional<CalendarEntry> findBookingForUpdate(@Param("id") UUID id);
@@ -22,4 +25,19 @@ public interface CalendarEntryRepository extends JpaRepository<CalendarEntry, UU
               and e.kind = 'EXTERNAL_BLOCK' and e.status = 'ACTIVE'
             """)
     int deleteActiveExternalBlock(@Param("facilityId") UUID facilityId, @Param("id") UUID id);
+
+    List<CalendarEntry> findAllByFacilityIdOrderByStartAtAsc(UUID facilityId);
+
+    @Query("""
+            select e from CalendarEntry e
+            where e.facilityId = :facilityId
+              and e.startAt < :endAt
+              and e.endAt > :startAt
+            order by e.startAt asc
+            """)
+    List<CalendarEntry> findOverlappingEntries(
+            @Param("facilityId") UUID facilityId,
+            @Param("startAt") Instant startAt,
+            @Param("endAt") Instant endAt
+    );
 }
