@@ -40,4 +40,17 @@ public interface CalendarEntryRepository extends JpaRepository<CalendarEntry, UU
             @Param("startAt") Instant startAt,
             @Param("endAt") Instant endAt
     );
+    @Query("""
+            select e from CalendarEntry e
+            where e.facilityId in :facilityIds
+              and e.kind = 'BOOKING'
+              and e.status = 'PENDING'
+              and (e.expiresAt is null or e.expiresAt > :now)
+            order by e.startAt asc
+            """)
+    List<CalendarEntry> findActivePendingBookingsByFacilityIds(
+            @Param("facilityIds") List<UUID> facilityIds,
+            @Param("now") Instant now
+    );
+}
 }
