@@ -81,7 +81,7 @@ public class CommunityEventService {
         );
 
         CommunityEvent saved = eventRepository.save(event);
-        String invitePath = "/api/community-events/invite/" + rawToken;
+        String invitePath = "/api/v1/invites/" + rawToken;
 
         return new CreateCommunityEventResponse(
                 saved.getId(),
