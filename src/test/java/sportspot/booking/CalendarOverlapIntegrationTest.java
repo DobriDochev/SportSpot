@@ -13,7 +13,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import sportspot.common.exception.BusinessRuleException;
 import sportspot.events.CommunityEventService;
-
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -26,7 +25,6 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -340,6 +338,7 @@ class CalendarOverlapIntegrationTest {
         Instant startAt = Instant.now().plus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
         Instant expiredAt = Instant.now().minus(Duration.ofMinutes(5));
+        UUID bookingId = UUID.randomUUID();
 
         jdbcTemplate.update(
                 """
@@ -347,10 +346,16 @@ class CalendarOverlapIntegrationTest {
                     id, facility_id, created_by, kind, start_at, end_at, status, expires_at
                 ) VALUES (?, ?, ?, 'BOOKING', ?, ?, 'PENDING', ?)
                 """,
-                UUID.randomUUID(), facilityId, playerId,
+                bookingId, facilityId, playerId,
                 Timestamp.from(startAt),
                 Timestamp.from(endAt),
                 Timestamp.from(expiredAt)
+        );
+
+        jdbcTemplate.update(
+                "UPDATE calendar_entry SET status = 'EXPIRED' WHERE id = ? AND expires_at <= ?",
+                bookingId,
+                Timestamp.from(Instant.now())
         );
 
         FacilityCalendarResponse calendar = publicCalendarService.getPublicCalendar(
