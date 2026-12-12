@@ -7,7 +7,7 @@ import org.springframework.transaction.annotation.Transactional;
 import sportspot.catalog.service.ManagedFacilityAccess;
 import sportspot.common.exception.BusinessRuleException;
 import sportspot.common.exception.ResourceNotFoundException;
-
+import java.util.List;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
@@ -47,5 +47,15 @@ public class BookingDecisionService {
             throw new BusinessRuleException("INVALID_BOOKING_INTERVAL", ex.getMessage(), HttpStatus.BAD_REQUEST);
         }
         booking.decide(decision);
+    }
+    @PreAuthorize("hasRole('OWNER')")
+    @Transactional(readOnly = true)
+    public List<CalendarEntry> findPendingBookings() {
+        UUID ownerId = access.requireActiveOwner();
+        List<UUID> facilityIds = access.findOwnedFacilityIds(ownerId);
+        if (facilityIds.isEmpty()) {
+            return List.of();
+        }
+        return entries.findActivePendingBookingsByFacilityIds(facilityIds, Instant.now());
     }
 }
