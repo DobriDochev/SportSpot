@@ -59,6 +59,10 @@ class CalendarOverlapIntegrationTest {
     private UUID player2Id;
     private UUID facilityId;
 
+    private String ownerEmail;
+    private String playerEmail;
+    private String player2Email;
+
     @BeforeEach
     void setUp() {
         ownerId = UUID.randomUUID();
@@ -66,17 +70,21 @@ class CalendarOverlapIntegrationTest {
         player2Id = UUID.randomUUID();
         facilityId = UUID.randomUUID();
 
+        ownerEmail = "owner-" + ownerId + "@test.local";
+        playerEmail = "player-" + playerId + "@test.local";
+        player2Email = "player2-" + player2Id + "@test.local";
+
         jdbcTemplate.update(
                 "INSERT INTO app_user (id, email, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, 'OWNER', true)",
-                ownerId, "owner-" + ownerId + "@test.local", "hash", "Test Owner"
+                ownerId, ownerEmail, "hash", "Test Owner"
         );
         jdbcTemplate.update(
                 "INSERT INTO app_user (id, email, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, 'PLAYER', true)",
-                playerId, "player-" + playerId + "@test.local", "hash", "Test Player"
+                playerId, playerEmail, "hash", "Test Player"
         );
         jdbcTemplate.update(
                 "INSERT INTO app_user (id, email, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, 'PLAYER', true)",
-                player2Id, "player2-" + player2Id + "@test.local", "hash", "Test Player 2"
+                player2Id, player2Email, "hash", "Test Player 2"
         );
         jdbcTemplate.update(
                 """
@@ -98,9 +106,9 @@ class CalendarOverlapIntegrationTest {
         jdbcTemplate.update("DELETE FROM app_user WHERE id IN (?, ?, ?)", ownerId, playerId, player2Id);
     }
 
-    private void authenticateAs(UUID userId, String role) {
+    private void authenticateAs(String email, String role) {
         var auth = new UsernamePasswordAuthenticationToken(
-                userId.toString(),
+                email,
                 null,
                 List.of(new SimpleGrantedAuthority("ROLE_" + role))
         );
@@ -116,7 +124,7 @@ class CalendarOverlapIntegrationTest {
         CountDownLatch start = new CountDownLatch(1);
 
         Callable<Integer> attempt = () -> {
-            authenticateAs(playerId, "PLAYER");
+            authenticateAs(playerEmail, "PLAYER");
             ready.countDown();
             start.await(5, TimeUnit.SECONDS);
             try {
@@ -164,7 +172,7 @@ class CalendarOverlapIntegrationTest {
         Instant startAt = Instant.now().plus(4, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
 
-        authenticateAs(ownerId, "OWNER");
+        authenticateAs(ownerEmail, "OWNER");
         externalBlockService.create(facilityId, startAt, endAt, "Резервация по телефон");
         SecurityContextHolder.clearContext();
 
@@ -175,7 +183,7 @@ class CalendarOverlapIntegrationTest {
         );
         assertEquals(1, countAfterBlock);
 
-        authenticateAs(playerId, "PLAYER");
+        authenticateAs(playerEmail, "PLAYER");
         HttpStatus conflictStatus = null;
         String errorCode = null;
         try {
@@ -226,7 +234,7 @@ class CalendarOverlapIntegrationTest {
                 Timestamp.from(startAt.minusSeconds(60))
         );
 
-        authenticateAs(playerId, "PLAYER");
+        authenticateAs(playerEmail, "PLAYER");
         try {
             var created = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
             assertEquals("PENDING", created.getStatus());
@@ -240,11 +248,11 @@ class CalendarOverlapIntegrationTest {
         Instant startAt = Instant.now().plus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
 
-        authenticateAs(playerId, "PLAYER");
+        authenticateAs(playerEmail, "PLAYER");
         CalendarEntry pending = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
         assertEquals("PENDING", pending.getStatus());
 
-        authenticateAs(player2Id, "PLAYER");
+        authenticateAs(player2Email, "PLAYER");
         BusinessRuleException ex = assertThrows(
                 BusinessRuleException.class,
                 () -> playerBookingService.createPendingBooking(facilityId, startAt, endAt)
@@ -258,10 +266,10 @@ class CalendarOverlapIntegrationTest {
         Instant startAt = Instant.now().plus(3, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
 
-        authenticateAs(playerId, "PLAYER");
+        authenticateAs(playerEmail, "PLAYER");
         CalendarEntry pending = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
 
-        authenticateAs(ownerId, "OWNER");
+        authenticateAs(ownerEmail, "OWNER");
         bookingDecisionService.decide(pending.getId(), BookingDecision.CONFIRMED);
 
         String status = jdbcTemplate.queryForObject(
@@ -271,7 +279,7 @@ class CalendarOverlapIntegrationTest {
         );
         assertEquals("CONFIRMED", status);
 
-        authenticateAs(player2Id, "PLAYER");
+        authenticateAs(player2Email, "PLAYER");
         BusinessRuleException ex = assertThrows(
                 BusinessRuleException.class,
                 () -> playerBookingService.createPendingBooking(facilityId, startAt, endAt)
@@ -285,10 +293,10 @@ class CalendarOverlapIntegrationTest {
         Instant startAt = Instant.now().plus(5, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
 
-        authenticateAs(playerId, "PLAYER");
+        authenticateAs(playerEmail, "PLAYER");
         CalendarEntry pending = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
 
-        authenticateAs(ownerId, "OWNER");
+        authenticateAs(ownerEmail, "OWNER");
         bookingDecisionService.decide(pending.getId(), BookingDecision.REJECTED);
 
         String status = jdbcTemplate.queryForObject(
@@ -298,7 +306,7 @@ class CalendarOverlapIntegrationTest {
         );
         assertEquals("REJECTED", status);
 
-        authenticateAs(player2Id, "PLAYER");
+        authenticateAs(player2Email, "PLAYER");
         CalendarEntry newBooking = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
         assertEquals("PENDING", newBooking.getStatus());
         SecurityContextHolder.clearContext();
@@ -309,7 +317,7 @@ class CalendarOverlapIntegrationTest {
         Instant startAt = Instant.now().plus(7, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
 
-        authenticateAs(ownerId, "OWNER");
+        authenticateAs(ownerEmail, "OWNER");
         externalBlockService.create(facilityId, startAt, endAt, "Поддръжка / външна група");
         SecurityContextHolder.clearContext();
 
@@ -358,7 +366,7 @@ class CalendarOverlapIntegrationTest {
         );
         assertFalse(stillBlocking);
 
-        authenticateAs(player2Id, "PLAYER");
+        authenticateAs(player2Email, "PLAYER");
         try {
             CalendarEntry newBooking = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
             assertEquals("PENDING", newBooking.getStatus());
