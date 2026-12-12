@@ -8,9 +8,8 @@ import sportspot.common.exception.BusinessRuleException;
 import sportspot.common.exception.ResourceNotFoundException;
 import sportspot.identity.model.Role;
 import sportspot.identity.service.CurrentAccountAccess;
-
 import java.util.UUID;
-
+import java.util.List;
 @Component
 public class ManagedFacilityAccess {
     private final FacilityRepository facilities;
@@ -35,5 +34,10 @@ public class ManagedFacilityAccess {
                     "The facility is not assigned to this owner", HttpStatus.FORBIDDEN);
         }
         return facility;
+    }
+    public List<UUID> findOwnedFacilityIds(UUID ownerId) {
+        return facilities.findAllByOwner_IdAndManagementType(ownerId, "MANAGED").stream()
+                .map(Facility::getId)
+                .toList();
     }
 }
