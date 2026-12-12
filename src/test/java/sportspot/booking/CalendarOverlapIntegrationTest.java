@@ -123,6 +123,8 @@ class CalendarOverlapIntegrationTest {
                 playerBookingService.createPendingBooking(facilityId, startAt, endAt);
                 return 201;
             } catch (BusinessRuleException ex) {
+                System.err.println("Concurrent booking BusinessRuleException: status=" + ex.getStatus()
+                        + ", code=" + ex.getCode() + ", message=" + ex.getMessage());
                 return ex.getStatus().value();
             } finally {
                 SecurityContextHolder.clearContext();
@@ -141,8 +143,8 @@ class CalendarOverlapIntegrationTest {
         }
 
         List<Integer> results = List.of(status1, status2);
-        assertTrue(results.contains(201));
-        assertTrue(results.contains(HttpStatus.CONFLICT.value()));
+        assertTrue(results.contains(201), "Expected 201 in results, got: " + results);
+        assertTrue(results.contains(HttpStatus.CONFLICT.value()), "Expected 409 in results, got: " + results);
 
         Integer activeCount = jdbcTemplate.queryForObject(
                 """
@@ -373,7 +375,10 @@ class CalendarOverlapIntegrationTest {
         Instant pastEnd = Instant.now().minus(Duration.ofHours(2));
 
         jdbcTemplate.update(
-                "INSERT INTO sport (id, code, name) VALUES (?, ?, ?)",
+                """
+                INSERT INTO sport (id, code, name, weight_temp, weight_wind, weight_precipitation)
+                VALUES (?, ?, ?, 0.500, 0.300, 0.200)
+                """,
                 sportId, "TEST_SP_" + sportId.toString().substring(0, 8), "Test Sport"
         );
 
