@@ -3,6 +3,7 @@ package sportspot.booking;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -19,11 +20,11 @@ public class PlayerBookingController {
         this.bookingService = bookingService;
     }
 
-    @PostMapping("/api/v1/bookings")
+    @PostMapping("/api/v1/facilities/{id}/bookings")
     @ResponseStatus(HttpStatus.CREATED)
-    public BookingResponse create(@Valid @RequestBody CreateBookingRequest request) {
+    public BookingResponse create(@PathVariable UUID id, @Valid @RequestBody CreateBookingRequest request) {
         CalendarEntry created = bookingService.createPendingBooking(
-                request.facilityId(),
+                id,
                 request.startAt(),
                 request.endAt()
         );
@@ -38,13 +39,12 @@ public class PlayerBookingController {
     }
 
     public record CreateBookingRequest(
-            @NotNull UUID facilityId,
             @NotNull Instant startAt,
             @NotNull Instant endAt
     ) {}
 
     public record BookingResponse(
-            UUID id,
+            UUID bookingId,
             UUID facilityId,
             Instant startAt,
             Instant endAt,
