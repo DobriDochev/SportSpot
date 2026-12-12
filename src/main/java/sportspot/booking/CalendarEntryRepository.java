@@ -53,4 +53,4 @@ public interface CalendarEntryRepository extends JpaRepository<CalendarEntry, UU
             @Param("now") Instant now
     );
 }
-}
+
