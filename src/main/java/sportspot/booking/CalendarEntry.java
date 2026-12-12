@@ -60,6 +60,20 @@ public class CalendarEntry {
         entry.status = "ACTIVE";
         return entry;
     }
+  
+
+    public static CalendarEntry pendingBooking(UUID facilityId, UUID playerId, Instant startAt, Instant endAt,
+                                               Instant expiresAt) {
+        var entry = new CalendarEntry();
+        entry.facilityId = facilityId;
+        entry.createdBy = playerId;
+        entry.startAt = startAt;
+        entry.endAt = endAt;
+        entry.kind = "BOOKING";
+        entry.status = "PENDING";
+        entry.expiresAt = expiresAt;
+        return entry;
+    }
 
     public void decide(BookingDecision decision) {
         status = decision.name();
