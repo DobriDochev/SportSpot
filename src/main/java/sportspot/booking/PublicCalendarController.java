@@ -12,7 +12,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/facilities")
+@RequestMapping("/api/v1/facilities")
 public class PublicCalendarController {
 
     private final PublicCalendarService publicCalendarService;
