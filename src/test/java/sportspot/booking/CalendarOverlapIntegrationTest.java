@@ -13,6 +13,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import sportspot.common.exception.BusinessRuleException;
 
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -34,6 +35,9 @@ class CalendarOverlapIntegrationTest {
 
     @Autowired
     private PlayerBookingService playerBookingService;
+
+    @Autowired
+    private ExternalBlockService externalBlockService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
@@ -132,5 +136,81 @@ class CalendarOverlapIntegrationTest {
                 facilityId
         );
         assertEquals(1, activeCount);
+    }
+
+    @Test
+    void externalBlockPreventsOverlappingBookingWith409AndLeavesCalendarUnchanged() {
+        Instant startAt = Instant.now().plus(4, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+        Instant endAt = startAt.plus(Duration.ofHours(1));
+
+        authenticateAs(ownerId, "OWNER");
+        externalBlockService.create(facilityId, startAt, endAt, "Резервация по телефон");
+        SecurityContextHolder.clearContext();
+
+        Integer countAfterBlock = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM calendar_entry WHERE facility_id = ?",
+                Integer.class,
+                facilityId
+        );
+        assertEquals(1, countAfterBlock);
+
+        authenticateAs(playerId, "PLAYER");
+        HttpStatus conflictStatus = null;
+        String errorCode = null;
+        try {
+            playerBookingService.createPendingBooking(facilityId, startAt, endAt);
+        } catch (BusinessRuleException ex) {
+            conflictStatus = ex.getStatus();
+            errorCode = ex.getCode();
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+
+        assertEquals(HttpStatus.CONFLICT, conflictStatus);
+        assertEquals("CALENDAR_OVERLAP", errorCode);
+
+        Integer countAfterConflict = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM calendar_entry WHERE facility_id = ?",
+                Integer.class,
+                facilityId
+        );
+        assertEquals(countAfterBlock, countAfterConflict);
+    }
+
+    @Test
+    void rejectedAndExpiredEntriesDoNotBlockNewBooking() {
+        Instant startAt = Instant.now().plus(6, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+        Instant endAt = startAt.plus(Duration.ofHours(1));
+
+        jdbcTemplate.update(
+                """
+                INSERT INTO calendar_entry (
+                    id, facility_id, created_by, kind, start_at, end_at, status, expires_at
+                ) VALUES (?, ?, ?, 'BOOKING', ?, ?, 'REJECTED', ?)
+                """,
+                UUID.randomUUID(), facilityId, playerId,
+                Timestamp.from(startAt),
+                Timestamp.from(endAt),
+                Timestamp.from(startAt)
+        );
+        jdbcTemplate.update(
+                """
+                INSERT INTO calendar_entry (
+                    id, facility_id, created_by, kind, start_at, end_at, status, expires_at
+                ) VALUES (?, ?, ?, 'BOOKING', ?, ?, 'EXPIRED', ?)
+                """,
+                UUID.randomUUID(), facilityId, playerId,
+                Timestamp.from(startAt),
+                Timestamp.from(endAt),
+                Timestamp.from(startAt.minusSeconds(60))
+        );
+
+        authenticateAs(playerId, "PLAYER");
+        try {
+            var created = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
+            assertEquals("PENDING", created.getStatus());
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
     }
 }
