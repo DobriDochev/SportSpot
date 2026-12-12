@@ -27,6 +27,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @SpringBootTest
@@ -37,19 +38,27 @@ class CalendarOverlapIntegrationTest {
     private PlayerBookingService playerBookingService;
 
     @Autowired
+    private BookingDecisionService bookingDecisionService;
+
+    @Autowired
     private ExternalBlockService externalBlockService;
+
+    @Autowired
+    private PublicCalendarService publicCalendarService;
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
     private UUID ownerId;
     private UUID playerId;
+    private UUID player2Id;
     private UUID facilityId;
 
     @BeforeEach
     void setUp() {
         ownerId = UUID.randomUUID();
         playerId = UUID.randomUUID();
+        player2Id = UUID.randomUUID();
         facilityId = UUID.randomUUID();
 
         jdbcTemplate.update(
@@ -59,6 +68,10 @@ class CalendarOverlapIntegrationTest {
         jdbcTemplate.update(
                 "INSERT INTO app_user (id, email, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, 'PLAYER', true)",
                 playerId, "player-" + playerId + "@test.local", "hash", "Test Player"
+        );
+        jdbcTemplate.update(
+                "INSERT INTO app_user (id, email, password_hash, display_name, role, active) VALUES (?, ?, ?, ?, 'PLAYER', true)",
+                player2Id, "player2-" + player2Id + "@test.local", "hash", "Test Player 2"
         );
         jdbcTemplate.update(
                 """
@@ -76,7 +89,7 @@ class CalendarOverlapIntegrationTest {
         SecurityContextHolder.clearContext();
         jdbcTemplate.update("DELETE FROM calendar_entry WHERE facility_id = ?", facilityId);
         jdbcTemplate.update("DELETE FROM facility WHERE id = ?", facilityId);
-        jdbcTemplate.update("DELETE FROM app_user WHERE id IN (?, ?)", ownerId, playerId);
+        jdbcTemplate.update("DELETE FROM app_user WHERE id IN (?, ?, ?)", ownerId, playerId, player2Id);
     }
 
     private void authenticateAs(UUID userId, String role) {
@@ -212,5 +225,97 @@ class CalendarOverlapIntegrationTest {
         } finally {
             SecurityContextHolder.clearContext();
         }
+    }
+
+    @Test
+    void pendingBookingBlocksOverlappingRequestFromAnotherPlayer() {
+        Instant startAt = Instant.now().plus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+        Instant endAt = startAt.plus(Duration.ofHours(1));
+
+        authenticateAs(playerId, "PLAYER");
+        CalendarEntry pending = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
+        assertEquals("PENDING", pending.getStatus());
+
+        authenticateAs(player2Id, "PLAYER");
+        BusinessRuleException ex = assertThrows(
+                BusinessRuleException.class,
+                () -> playerBookingService.createPendingBooking(facilityId, startAt, endAt)
+        );
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void pendingToConfirmedKeepsSlotBlocked() {
+        Instant startAt = Instant.now().plus(3, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+        Instant endAt = startAt.plus(Duration.ofHours(1));
+
+        authenticateAs(playerId, "PLAYER");
+        CalendarEntry pending = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
+
+        authenticateAs(ownerId, "OWNER");
+        bookingDecisionService.decide(pending.getId(), BookingDecision.CONFIRMED);
+
+        String status = jdbcTemplate.queryForObject(
+                "SELECT status FROM calendar_entry WHERE id = ?",
+                String.class,
+                pending.getId()
+        );
+        assertEquals("CONFIRMED", status);
+
+        authenticateAs(player2Id, "PLAYER");
+        BusinessRuleException ex = assertThrows(
+                BusinessRuleException.class,
+                () -> playerBookingService.createPendingBooking(facilityId, startAt, endAt)
+        );
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void pendingToRejectedReleasesSlotImmediately() {
+        Instant startAt = Instant.now().plus(5, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+        Instant endAt = startAt.plus(Duration.ofHours(1));
+
+        authenticateAs(playerId, "PLAYER");
+        CalendarEntry pending = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
+
+        authenticateAs(ownerId, "OWNER");
+        bookingDecisionService.decide(pending.getId(), BookingDecision.REJECTED);
+
+        String status = jdbcTemplate.queryForObject(
+                "SELECT status FROM calendar_entry WHERE id = ?",
+                String.class,
+                pending.getId()
+        );
+        assertEquals("REJECTED", status);
+
+        authenticateAs(player2Id, "PLAYER");
+        CalendarEntry newBooking = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
+        assertEquals("PENDING", newBooking.getStatus());
+        SecurityContextHolder.clearContext();
+    }
+
+    @Test
+    void externalBlockAppearsInPublicCalendar() {
+        Instant startAt = Instant.now().plus(7, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+        Instant endAt = startAt.plus(Duration.ofHours(1));
+
+        authenticateAs(ownerId, "OWNER");
+        externalBlockService.create(facilityId, startAt, endAt, "Поддръжка / външна група");
+        SecurityContextHolder.clearContext();
+
+        FacilityCalendarResponse calendar = publicCalendarService.getPublicCalendar(
+                facilityId,
+                startAt.minus(Duration.ofHours(1)),
+                endAt.plus(Duration.ofHours(1))
+        );
+
+        boolean foundBlock = calendar.busySlots().stream().anyMatch(slot ->
+                "EXTERNAL_BLOCK".equalsIgnoreCase(slot.kind())
+                        && !slot.startAt().isAfter(startAt)
+                        && !slot.endAt().isBefore(endAt)
+        );
+        assertTrue(foundBlock);
     }
 }
