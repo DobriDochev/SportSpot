@@ -22,7 +22,9 @@ import java.util.UUID;
 @PreAuthorize("hasRole('PLAYER')")
 public class PlayerBookingService {
     private static final int NANOS_PER_MICROSECOND = 1_000;
-    private static final Duration DEFAULT_PENDING_TTL = Duration.ofHours(24);
+    private static final long SLOT_MINUTES = 30L;
+    private static final long MIN_BOOKING_MINUTES = 60L;
+    private static final Duration PENDING_TTL = Duration.ofMinutes(30);
 
     private final CalendarEntryRepository entries;
     private final FacilityRepository facilities;
@@ -69,6 +71,17 @@ public class PlayerBookingService {
             );
         }
 
+        Duration duration = Duration.between(startAt, endAt);
+        if (duration.toMinutes() < MIN_BOOKING_MINUTES
+                || duration.toMinutes() % SLOT_MINUTES != 0
+                || Duration.ofMinutes(duration.toMinutes()).compareTo(duration) != 0) {
+            throw new BusinessRuleException(
+                    "INVALID_BOOKING_INTERVAL",
+                    "Booking duration must be at least 60 minutes in 30-minute increments",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
         try {
             CalendarEntryValidator validator = new CalendarEntryValidator(clock, id -> true);
             validator.validate(facilityId, startAt, endAt);
@@ -77,7 +90,9 @@ public class PlayerBookingService {
         }
 
         Instant now = Instant.now(clock);
-        Instant expiresAt = now.plus(DEFAULT_PENDING_TTL);
+        Instant defaultExpiry = now.plus(PENDING_TTL);
+        Instant expiresAt = startAt.isBefore(defaultExpiry) ? startAt : defaultExpiry;
+
         CalendarEntry booking = CalendarEntry.pendingBooking(facilityId, playerId, startAt, endAt, expiresAt);
 
         try {
