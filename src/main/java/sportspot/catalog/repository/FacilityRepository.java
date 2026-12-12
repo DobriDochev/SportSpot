@@ -46,4 +46,5 @@ public interface FacilityRepository extends JpaRepository<Facility, UUID> {
             WHERE f.id = :id AND f.active = true
             """)
     Optional<Facility> findActiveByIdWithDetails(@Param("id") UUID id);
+    List<Facility> findAllByOwner_IdAndManagementType(UUID ownerId, String managementType);
 }
