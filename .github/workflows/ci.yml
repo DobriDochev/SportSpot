@@ -44,4 +44,4 @@ jobs:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/sportspot_test
           TEST_DB_USERNAME: postgres
           TEST_DB_PASSWORD: postgres
-        run: ./gradlew test --tests sportspot.booking.CalendarOverlapIntegrationTest
+        run: ./gradlew test
