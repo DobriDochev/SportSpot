@@ -3,6 +3,10 @@ package sportspot.identity.config;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.DispatcherType;
 import jakarta.servlet.RequestDispatcher;
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -22,6 +26,12 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 import sportspot.admin.OwnerAdministrationController;
 import sportspot.admin.OwnerAdministrationService;
@@ -612,5 +622,57 @@ class SecurityConfigTest {
         when(users.findByCanonicalEmail(admin.getEmail())).thenReturn(Optional.of(admin));
         when(users.findByEmail(admin.getEmail())).thenReturn(Optional.of(admin));
         return "Bearer " + tokens.issue(admin);
+    }
+
+    @RestController
+    @Validated
+    static class PlannedEndpoints {
+        @GetMapping("/api/v1/facilities/42/calendar")
+        String calendar(@RequestParam(required = false) @Min(1) Integer limit) {
+            return "ok";
+        }
+
+        @GetMapping("/api/v1/invites/invitation")
+        String invite() {
+            return "ok";
+        }
+
+        @PostMapping("/api/v1/search")
+        String search() {
+            return "ok";
+        }
+
+        @GetMapping("/actuator/health")
+        String health() {
+            return "ok";
+        }
+
+        @GetMapping("/api/validation-test/required")
+        String required(@RequestParam Integer limit) {
+            return "ok";
+        }
+
+        @GetMapping("/api/validation-test/return-value")
+        @NotBlank
+        String returnValue() {
+            return "";
+        }
+
+        @PostMapping("/api/validation-test/sensitive")
+        String sensitive(@Valid @RequestBody SensitivePayload payload) {
+            return "ok";
+        }
+
+        record SensitivePayload(@NotBlank @Size(max = 5) String value) {
+        }
+    }
+
+    @RestController
+    @Validated
+    static class ProxyValidatedEndpoint {
+        @GetMapping("/api/validation-test/proxy")
+        String proxy(@RequestParam @Size(min = 10) String value) {
+            return value;
+        }
     }
 }
