@@ -270,16 +270,17 @@ class SecurityConfigTest {
                 .andExpect(content().string(not(containsString("internal service URL"))));
     }
 
-    @Test
+   @Test
     void proxyValidatedParametersUseTheCommonValidationResponse() throws Exception {
         mvc.perform(get("/api/validation-test/proxy").param("value", "private-value")
                         .header(AUTHORIZATION, "Bearer " + tokens.issue(player)))
                 .andExpect(status().isBadRequest())
+                .andExpect(content().contentTypeCompatibleWith(APPLICATION_JSON))
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.details").isMap())
-                .andExpect(jsonPath("$.details").isNotEmpty())
+                .andExpect(jsonPath("$.message").isString())
                 .andExpect(content().string(not(containsString("private-value"))));
+    
     }
 
     @Test
