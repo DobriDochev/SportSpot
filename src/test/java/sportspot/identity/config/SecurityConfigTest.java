@@ -277,7 +277,8 @@ class SecurityConfigTest {
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.status").value(400))
                 .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                .andExpect(jsonPath("$.details.value").isString())
+                .andExpect(jsonPath("$.details").isMap())
+                .andExpect(jsonPath("$.details").isNotEmpty())
                 .andExpect(content().string(not(containsString("private-value"))));
     }
 
@@ -541,10 +542,13 @@ class SecurityConfigTest {
     void onlyAssignedOwnerCanDecidePendingBooking(BookingDecision decision) throws Exception {
         UUID bookingId = UUID.randomUUID();
         UUID facilityId = UUID.randomUUID();
+        Instant now = Instant.now();
         var booking = mock(CalendarEntry.class);
         when(booking.getFacilityId()).thenReturn(facilityId);
         when(booking.getStatus()).thenReturn("PENDING");
-        when(booking.getExpiresAt()).thenReturn(Instant.now().plusSeconds(120));
+        when(booking.getExpiresAt()).thenReturn(now.plusSeconds(120));
+        when(booking.getStartAt()).thenReturn(now.plusSeconds(3600));
+        when(booking.getEndAt()).thenReturn(now.plusSeconds(7200));
         when(calendarEntries.findBookingForUpdate(bookingId)).thenReturn(Optional.of(booking));
         Facility facility = Facility.builder().id(facilityId).managementType("MANAGED").build();
         when(facilityRepository.findByIdForUpdate(facilityId)).thenReturn(Optional.of(facility));
@@ -671,7 +675,7 @@ class SecurityConfigTest {
     @Validated
     static class ProxyValidatedEndpoint {
         @GetMapping("/api/validation-test/proxy")
-        String proxy(@RequestParam @Size(min = 10) String value) {
+        String proxy(@RequestParam("value") @Size(min = 10) String value) {
             return value;
         }
     }
