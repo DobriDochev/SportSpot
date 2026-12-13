@@ -614,3 +614,5 @@ class SecurityConfigTest {
         return "Bearer " + tokens.issue(admin);
     }
 }
+```[cite: 3]
+
