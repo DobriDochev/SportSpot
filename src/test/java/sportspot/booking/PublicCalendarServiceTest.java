@@ -3,6 +3,8 @@ package sportspot.booking;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
@@ -158,6 +160,28 @@ class PublicCalendarServiceTest {
                 () -> service.getPublicCalendar(facilityId, from, to)
         );
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "2027-01-15, 2027-01-15T06:00:00Z, 2027-01-15T10:00:00Z",
+            "2027-07-15, 2027-07-15T05:00:00Z, 2027-07-15T09:00:00Z"
+    })
+    void convertsSofiaOpeningHoursToUtc(String date, String expectedOpen, String expectedClose) {
+        UUID facilityId = UUID.randomUUID();
+        Facility facility = mock(Facility.class);
+        when(facility.getId()).thenReturn(facilityId);
+        when(facility.getOpeningHours()).thenReturn("08:00-12:00");
+        when(facilityRepository.findById(facilityId)).thenReturn(Optional.of(facility));
+        Instant from = Instant.parse(date + "T00:00:00Z");
+        Instant to = Instant.parse(date + "T13:00:00Z");
+        when(calendarEntryRepository.findOverlappingEntries(facilityId, from, to)).thenReturn(List.of());
+
+        var freeSlots = service.getPublicCalendar(facilityId, from, to).freeSlots();
+
+        assertEquals(7, freeSlots.size());
+        assertEquals(Instant.parse(expectedOpen), freeSlots.getFirst().startAt());
+        assertEquals(Instant.parse(expectedClose), freeSlots.getLast().endAt());
     }
 
     @Test

@@ -141,8 +141,7 @@ public class CommunityEventService {
     }
 
     @Transactional
-    public int expireFinishedEvents() {
-        Instant now = Instant.now(clock);
+    public int expireFinishedEvents(Instant now) {
         return eventRepository.deactivateExpiredEvents(
                 now,
                 CommunityEvent.STATUS_ACTIVE,

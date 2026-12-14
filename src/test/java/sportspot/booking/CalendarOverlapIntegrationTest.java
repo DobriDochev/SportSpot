@@ -12,7 +12,7 @@ import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.ActiveProfiles;
 import sportspot.common.exception.BusinessRuleException;
-import sportspot.events.CommunityEventService;
+import sportspot.config.LifecycleScheduler;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -47,10 +47,10 @@ class CalendarOverlapIntegrationTest {
     private PublicCalendarService publicCalendarService;
 
     @Autowired
-    private CommunityEventService communityEventService;
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
-    private JdbcTemplate jdbcTemplate;
+    private LifecycleScheduler lifecycleScheduler;
 
     private UUID ownerId;
     private UUID playerId;
@@ -287,6 +287,28 @@ class CalendarOverlapIntegrationTest {
     }
 
     @Test
+    void schedulerKeepsConfirmedBookingAfterExpiryAndStartTime() {
+        UUID bookingId = UUID.randomUUID();
+        Instant startAt = Instant.now().minus(Duration.ofHours(2));
+        jdbcTemplate.update(
+                """
+                INSERT INTO calendar_entry (
+                    id, facility_id, created_by, kind, start_at, end_at, status, expires_at
+                ) VALUES (?, ?, ?, 'BOOKING', ?, ?, 'CONFIRMED', ?)
+                """,
+                bookingId, facilityId, playerId,
+                Timestamp.from(startAt),
+                Timestamp.from(startAt.plus(Duration.ofHours(1))),
+                Timestamp.from(startAt.minus(Duration.ofMinutes(30)))
+        );
+
+        lifecycleScheduler.expireEntries();
+
+        assertEquals("CONFIRMED", jdbcTemplate.queryForObject(
+                "SELECT status FROM calendar_entry WHERE id = ?", String.class, bookingId));
+    }
+
+    @Test
     void pendingToRejectedReleasesSlotImmediately() {
         Instant startAt = Instant.now().plus(5, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
@@ -352,11 +374,14 @@ class CalendarOverlapIntegrationTest {
                 Timestamp.from(expiredAt)
         );
 
-        jdbcTemplate.update(
-                "UPDATE calendar_entry SET status = 'EXPIRED' WHERE id = ? AND expires_at <= ?",
-                bookingId,
-                Timestamp.from(Instant.now())
-        );
+        lifecycleScheduler.expireEntries();
+        assertEquals("EXPIRED", jdbcTemplate.queryForObject(
+                "SELECT status FROM calendar_entry WHERE id = ?", String.class, bookingId));
+
+        String bookingVersionQuery = "SELECT xmin::text FROM calendar_entry WHERE id = ?";
+        String expiredBookingVersion = jdbcTemplate.queryForObject(bookingVersionQuery, String.class, bookingId);
+        lifecycleScheduler.expireEntries();
+        assertEquals(expiredBookingVersion, jdbcTemplate.queryForObject(bookingVersionQuery, String.class, bookingId));
 
         FacilityCalendarResponse calendar = publicCalendarService.getPublicCalendar(
                 facilityId,
@@ -400,7 +425,7 @@ class CalendarOverlapIntegrationTest {
                 INSERT INTO community_event (
                     id, facility_id, sport_id, organizer_id, title, start_at, end_at,
                     invite_token_hash, expires_at, status, active
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ACTIVE', true)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, NULL, 'ACTIVE', true)
                 """,
                 eventId,
                 facilityId,
@@ -409,8 +434,7 @@ class CalendarOverlapIntegrationTest {
                 "Finished Match",
                 Timestamp.from(pastStart),
                 Timestamp.from(pastEnd),
-                "hash-" + eventId,
-                Timestamp.from(pastEnd)
+                "hash-" + eventId
         );
 
         Integer calendarCountBefore = jdbcTemplate.queryForObject(
@@ -419,7 +443,7 @@ class CalendarOverlapIntegrationTest {
                 facilityId
         );
 
-        communityEventService.expireFinishedEvents();
+        lifecycleScheduler.expireEntries();
 
         Boolean activeAfter = jdbcTemplate.queryForObject(
                 "SELECT active FROM community_event WHERE id = ?",
@@ -434,6 +458,11 @@ class CalendarOverlapIntegrationTest {
                 eventId
         );
         assertEquals("EXPIRED", statusAfter);
+
+        String eventVersionQuery = "SELECT xmin::text FROM community_event WHERE id = ?";
+        String expiredEventVersion = jdbcTemplate.queryForObject(eventVersionQuery, String.class, eventId);
+        lifecycleScheduler.expireEntries();
+        assertEquals(expiredEventVersion, jdbcTemplate.queryForObject(eventVersionQuery, String.class, eventId));
 
         Integer calendarCountAfter = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM calendar_entry WHERE facility_id = ?",

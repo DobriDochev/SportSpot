@@ -1,6 +1,7 @@
 package sportspot.booking;
 
 import org.hibernate.exception.ConstraintViolationException;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,20 +25,23 @@ public class PlayerBookingService {
     private static final int NANOS_PER_MICROSECOND = 1_000;
     private static final long SLOT_MINUTES = 30L;
     private static final long MIN_BOOKING_MINUTES = 60L;
-    private static final Duration PENDING_TTL = Duration.ofMinutes(30);
 
     private final CalendarEntryRepository entries;
     private final FacilityRepository facilities;
     private final CurrentAccountAccess currentAccountAccess;
     private final Clock clock;
+    private final Duration pendingTtl;
 
     public PlayerBookingService(CalendarEntryRepository entries,
                                 FacilityRepository facilities,
-                                CurrentAccountAccess currentAccountAccess) {
+                                CurrentAccountAccess currentAccountAccess,
+                                Clock clock,
+                                @Value("${sportspot.booking.pending-ttl}") Duration pendingTtl) {
         this.entries = entries;
         this.facilities = facilities;
         this.currentAccountAccess = currentAccountAccess;
-        this.clock = Clock.systemUTC();
+        this.clock = clock;
+        this.pendingTtl = pendingTtl;
     }
 
     @Transactional
@@ -90,7 +94,7 @@ public class PlayerBookingService {
         }
 
         Instant now = Instant.now(clock);
-        Instant defaultExpiry = now.plus(PENDING_TTL);
+        Instant defaultExpiry = now.plus(pendingTtl);
         Instant expiresAt = startAt.isBefore(defaultExpiry) ? startAt : defaultExpiry;
 
         CalendarEntry booking = CalendarEntry.pendingBooking(facilityId, playerId, startAt, endAt, expiresAt);

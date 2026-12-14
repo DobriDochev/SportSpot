@@ -3,6 +3,8 @@ package sportspot.events;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -121,6 +123,20 @@ class CommunityEventServiceTest {
         assertThat(saved.getInviteTokenHash()).isNotEqualTo(response.inviteToken());
         assertThat(saved.getInviteTokenHash()).hasSize(64);
         assertThat(saved.getOrganizerId()).isEqualTo(organizerId);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void eventExpiresAtTheEarlierOfItsEndAndInviteDeadline(boolean inviteEndsFirst) {
+        Instant deadline = clock.instant();
+        Instant endAt = inviteEndsFirst ? deadline.plusSeconds(60) : deadline;
+        Instant inviteExpiresAt = inviteEndsFirst ? deadline : null;
+        CommunityEvent event = CommunityEvent.create(facilityId, sportId, organizerId, "Match",
+                deadline.minusSeconds(60), endAt, "hash", inviteExpiresAt, deadline.minusSeconds(120));
+
+        assertThat(event.isExpiredAt(deadline.minusNanos(1))).isFalse();
+        assertThat(event.isExpiredAt(deadline)).isTrue();
+        assertThat(event.isExpiredAt(deadline.plusNanos(1))).isTrue();
     }
 
     @Test

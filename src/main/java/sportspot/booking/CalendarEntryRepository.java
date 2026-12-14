@@ -13,7 +13,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 public interface CalendarEntryRepository extends JpaRepository<CalendarEntry, UUID> {
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select e from CalendarEntry e where e.id = :id and e.kind = 'BOOKING'")
     Optional<CalendarEntry> findBookingForUpdate(@Param("id") UUID id);
@@ -25,6 +24,14 @@ public interface CalendarEntryRepository extends JpaRepository<CalendarEntry, UU
               and e.kind = 'EXTERNAL_BLOCK' and e.status = 'ACTIVE'
             """)
     int deleteActiveExternalBlock(@Param("facilityId") UUID facilityId, @Param("id") UUID id);
+
+    @Modifying
+    @Query("""
+            update CalendarEntry e set e.status = 'EXPIRED'
+            where e.kind = 'BOOKING' and e.status = 'PENDING'
+              and (e.expiresAt <= :now or e.startAt <= :now)
+            """)
+    int expirePendingBookings(@Param("now") Instant now);
 
     List<CalendarEntry> findAllByFacilityIdOrderByStartAtAsc(UUID facilityId);
 
@@ -53,4 +60,3 @@ public interface CalendarEntryRepository extends JpaRepository<CalendarEntry, UU
             @Param("now") Instant now
     );
 }
-

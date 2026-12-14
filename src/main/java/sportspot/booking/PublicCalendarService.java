@@ -30,7 +30,7 @@ import java.util.regex.Pattern;
 @Service
 public class PublicCalendarService {
 
-    private static final ZoneId DEFAULT_ZONE = ZoneId.of("Europe/Sofia");
+    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Europe/Sofia");
     private static final long STEP_MINUTES = 30L;
     private static final long MIN_SLOT_MINUTES = 60L;
     private static final long MAX_RANGE_DAYS = 31L;
@@ -214,8 +214,8 @@ public class PublicCalendarService {
     ) {
         List<FacilityCalendarResponse.FreeSlotDto> result = new ArrayList<>();
 
-        LocalDate startDate = from.atZone(DEFAULT_ZONE).toLocalDate();
-        LocalDate endDate = to.atZone(DEFAULT_ZONE).toLocalDate();
+        LocalDate startDate = from.atZone(BUSINESS_ZONE).toLocalDate();
+        LocalDate endDate = to.atZone(BUSINESS_ZONE).toLocalDate();
 
         for (LocalDate date = startDate; !date.isAfter(endDate); date = date.plusDays(1)) {
             List<TimeInterval> openWindowsForDay = resolveOpenWindowsForDate(openingHours, date, from, to);
@@ -237,13 +237,13 @@ public class PublicCalendarService {
         List<TimeInterval> windows = new ArrayList<>();
 
         for (LocalTimeRange timeRange : dayRanges) {
-            ZonedDateTime dayStartZdt = date.atTime(timeRange.start()).atZone(DEFAULT_ZONE);
+            ZonedDateTime dayStartZdt = date.atTime(timeRange.start()).atZone(BUSINESS_ZONE);
             ZonedDateTime dayEndZdt;
 
             if (!timeRange.end().isAfter(timeRange.start())) {
-                dayEndZdt = date.plusDays(1).atTime(timeRange.end()).atZone(DEFAULT_ZONE);
+                dayEndZdt = date.plusDays(1).atTime(timeRange.end()).atZone(BUSINESS_ZONE);
             } else {
-                dayEndZdt = date.atTime(timeRange.end()).atZone(DEFAULT_ZONE);
+                dayEndZdt = date.atTime(timeRange.end()).atZone(BUSINESS_ZONE);
             }
 
             Instant start = dayStartZdt.toInstant();
@@ -316,8 +316,8 @@ public class PublicCalendarService {
     }
 
     private Instant alignUpToStep(Instant instant, long stepMinutes) {
-        ZonedDateTime zdt = instant.atZone(DEFAULT_ZONE);
-        ZonedDateTime dayStart = zdt.toLocalDate().atStartOfDay(DEFAULT_ZONE);
+        ZonedDateTime zdt = instant.atZone(BUSINESS_ZONE);
+        ZonedDateTime dayStart = zdt.toLocalDate().atStartOfDay(BUSINESS_ZONE);
         long minutesFromDayStart = Duration.between(dayStart, zdt).toMinutes();
         if (minutesFromDayStart <= 0) {
             return dayStart.toInstant();
