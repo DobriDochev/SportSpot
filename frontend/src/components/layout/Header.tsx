@@ -1,12 +1,29 @@
 ﻿import { useState } from 'react';
-import { NavLink } from 'react-router';
+import { NavLink, useNavigate } from 'react-router';
+import { useAuth } from '../../services/useAuth';
 
 function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
+  const { account, isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
+
   function closeMenu() {
     setIsMenuOpen(false);
   }
+
+  function handleLogout() {
+    logout();
+    closeMenu();
+    navigate('/');
+  }
+
+  const dashboardPath =
+    account?.role === 'OWNER'
+      ? '/owner'
+      : account?.role === 'ADMIN'
+        ? '/admin'
+        : null;
 
   return (
     <header className="site-header">
@@ -59,17 +76,51 @@ function Header() {
           </nav>
 
           <div className="header-actions">
-            <NavLink to="/login" className="login-link" onClick={closeMenu}>
-              Вход
-            </NavLink>
+            {isAuthenticated && account ? (
+              <>
+                <span className="user-greeting">
+                  Здравей, {account.displayName}
+                </span>
 
-            <NavLink
-              to="/register"
-              className="register-link"
-              onClick={closeMenu}
-            >
-              Регистрация
-            </NavLink>
+                {dashboardPath && (
+                  <NavLink
+                    to={dashboardPath}
+                    className="login-link"
+                    onClick={closeMenu}
+                  >
+                    {account.role === 'OWNER'
+                      ? 'Панел за собственици'
+                      : 'Администрация'}
+                  </NavLink>
+                )}
+
+                <button
+                  type="button"
+                  className="logout-button"
+                  onClick={handleLogout}
+                >
+                  Изход
+                </button>
+              </>
+            ) : (
+              <>
+                <NavLink
+                  to="/login"
+                  className="login-link"
+                  onClick={closeMenu}
+                >
+                  Вход
+                </NavLink>
+
+                <NavLink
+                  to="/register"
+                  className="register-link"
+                  onClick={closeMenu}
+                >
+                  Регистрация
+                </NavLink>
+              </>
+            )}
           </div>
         </div>
       </div>

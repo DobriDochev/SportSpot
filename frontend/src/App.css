@@ -103,7 +103,34 @@ button {
 .header-actions {
   gap: 20px;
 }
+.user-greeting {
+  color: var(--color-primary);
+  font-size: 14px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 
+.logout-button {
+  padding: 11px 18px;
+  border: 1px solid #dce5df;
+  border-radius: 8px;
+  background: var(--color-white);
+  color: #526565;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s ease, border-color 0.2s ease;
+}
+
+.logout-button:hover {
+  border-color: var(--color-primary);
+  background: var(--color-primary-light);
+}
+
+.logout-button:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
 .register-link {
   padding: 11px 18px;
   border-radius: 8px;
@@ -772,6 +799,15 @@ button {
     flex-direction: column;
     align-items: stretch;
     gap: 12px;
+  }
+  .user-greeting {
+    padding: 4px 0;
+    text-align: center;
+  }
+
+  .logout-button {
+    width: 100%;
+    padding: 12px;
   }
 
   .login-link,
