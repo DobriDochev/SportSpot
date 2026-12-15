@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Icon } from 'leaflet';
 import {
@@ -20,6 +20,8 @@ import type { FacilitySummary } from '../../types/facility';
 import './FacilityMap.css';
 
 const sofiaCenter: [number, number] = [42.6977, 23.3219];
+
+const TILE_LOADING_TIMEOUT_MS = 10_000;
 
 function createFacilityMarkerIcon(className: string) {
   return new Icon({
@@ -54,6 +56,22 @@ function FacilityMap({
   onSelect,
 }: FacilityMapProps) {
   const [tileError, setTileError] = useState(false);
+  const [tileLoading, setTileLoading] = useState(true);
+
+  useEffect(() => {
+    if (!tileLoading || tileError) {
+      return;
+    }
+
+    const timeoutId = window.setTimeout(() => {
+      setTileError(true);
+      setTileLoading(false);
+    }, TILE_LOADING_TIMEOUT_MS);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [tileLoading, tileError]);
 
   return (
     <section className="facility-map-section">
@@ -75,7 +93,17 @@ function FacilityMap({
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
             url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
             eventHandlers={{
-              tileerror: () => setTileError(true),
+              loading: () => {
+                setTileLoading(true);
+                setTileError(false);
+              },
+              load: () => {
+                setTileLoading(false);
+              },
+              tileerror: () => {
+                setTileError(true);
+                setTileLoading(false);
+              },
             }}
           />
 
