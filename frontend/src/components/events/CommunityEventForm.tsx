@@ -1,4 +1,7 @@
+
 import { useState, type FormEvent } from 'react';
+
+import type { SportSummary } from '../../types/facility';
 
 import './CommunityEventForm.css';
 
@@ -7,13 +10,14 @@ export interface CommunityEventFacility {
   name: string;
   address: string;
   managementType: 'PUBLIC' | 'MANAGED';
+  sports: SportSummary[];
 }
 
 export interface CommunityEventFormValues {
   facilityId: string;
-  date: string;
-  startTime: string;
-  durationMinutes: number;
+  sportId: string;
+  startAt: string;
+  endAt: string;
 }
 
 interface CommunityEventFormProps {
@@ -26,7 +30,10 @@ interface CommunityEventFormProps {
 }
 
 type FormErrors = Partial<
-  Record<'date' | 'startTime' | 'durationMinutes', string>
+  Record<
+    'sportId' | 'date' | 'startTime' | 'durationMinutes',
+    string
+  >
 >;
 
 function toLocalDateInputValue(date: Date): string {
@@ -43,19 +50,24 @@ function CommunityEventForm({
   isSubmitting = false,
   errorMessage,
 }: CommunityEventFormProps) {
+  const [sportId, setSportId] = useState(
+    facility.sports[0]?.id ?? '',
+  );
   const [date, setDate] = useState('');
   const [startTime, setStartTime] = useState('');
   const [durationMinutes, setDurationMinutes] = useState('');
   const [errors, setErrors] = useState<FormErrors>({});
 
-  // Създаване на CommunityEvent е позволено само
-  // за обществени спортни обекти.
   if (facility.managementType !== 'PUBLIC') {
     return null;
   }
 
   function validateForm(): FormErrors {
     const validationErrors: FormErrors = {};
+
+    if (!sportId || !facility.sports.some((sport) => sport.id === sportId)) {
+      validationErrors.sportId = 'Моля, избери спорт.';
+    }
 
     if (!date) {
       validationErrors.date = 'Моля, избери дата.';
@@ -91,7 +103,9 @@ function CommunityEventForm({
         minutes,
       );
 
-      if (selectedStart <= new Date()) {
+      if (!Number.isFinite(selectedStart.getTime())) {
+        validationErrors.date = 'Моля, избери валидна дата.';
+      } else if (selectedStart <= new Date()) {
         validationErrors.startTime =
           'Началният час трябва да бъде в бъдещето.';
       }
@@ -112,11 +126,27 @@ function CommunityEventForm({
       return;
     }
 
+    const [year, month, day] = date.split('-').map(Number);
+    const [hours, minutes] = startTime.split(':').map(Number);
+
+    const selectedStart = new Date(
+      year,
+      month - 1,
+      day,
+      hours,
+      minutes,
+    );
+
+    const selectedEnd = new Date(
+      selectedStart.getTime() +
+        Number(durationMinutes) * 60_000,
+    );
+
     await onCreate({
       facilityId: facility.id,
-      date,
-      startTime,
-      durationMinutes: Number(durationMinutes),
+      sportId,
+      startAt: selectedStart.toISOString(),
+      endAt: selectedEnd.toISOString(),
     });
   }
 
@@ -169,6 +199,55 @@ function CommunityEventForm({
         onSubmit={handleSubmit}
         noValidate
       >
+        <div className="community-event-field">
+          <label htmlFor="community-event-sport">
+            Спорт <span aria-hidden="true">*</span>
+          </label>
+
+          <select
+            id="community-event-sport"
+            value={sportId}
+            onChange={(event) => {
+              setSportId(event.target.value);
+              setErrors((current) => ({
+                ...current,
+                sportId: undefined,
+              }));
+            }}
+            aria-invalid={Boolean(errors.sportId)}
+            aria-describedby={
+              errors.sportId
+                ? 'community-event-sport-error'
+                : undefined
+            }
+            required
+            disabled={facility.sports.length === 0}
+          >
+            <option value="">Избери спорт</option>
+
+            {facility.sports.map((sport) => (
+              <option key={sport.id} value={sport.id}>
+                {sport.name}
+              </option>
+            ))}
+          </select>
+
+          {errors.sportId && (
+            <span
+              className="community-event-field-error"
+              id="community-event-sport-error"
+            >
+              {errors.sportId}
+            </span>
+          )}
+
+          {facility.sports.length === 0 && (
+            <span className="community-event-field-error">
+              За този обект няма налична информация за спортовете.
+            </span>
+          )}
+        </div>
+
         <div className="community-event-field">
           <label htmlFor="community-event-date">
             Дата <span aria-hidden="true">*</span>
@@ -292,7 +371,9 @@ function CommunityEventForm({
         <button
           type="submit"
           className="community-event-submit"
-          disabled={isSubmitting}
+          disabled={
+            isSubmitting || facility.sports.length === 0
+          }
         >
           {isSubmitting
             ? 'Създаване...'

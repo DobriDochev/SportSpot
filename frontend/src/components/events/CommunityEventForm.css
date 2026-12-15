@@ -117,7 +117,8 @@
   color: #b83232;
 }
 
-.community-event-field input {
+.community-event-field input,
+.community-event-field select {
   width: 100%;
   min-height: 46px;
   padding: 10px 12px;
@@ -133,12 +134,14 @@
     box-shadow 0.2s ease;
 }
 
-.community-event-field input:focus {
+.community-event-field input:focus,
+.community-event-field select:focus {
   border-color: #43856b;
   box-shadow: 0 0 0 3px rgba(67, 133, 107, 0.12);
 }
 
-.community-event-field input[aria-invalid='true'] {
+.community-event-field input[aria-invalid='true'],
+.community-event-field select[aria-invalid='true'] {
   border-color: #c94b4b;
 }
 
