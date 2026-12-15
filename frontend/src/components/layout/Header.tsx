@@ -65,6 +65,13 @@ function Header() {
             >
               Спортни обекти
             </NavLink>
+            <NavLink
+              to="/search"
+              className={({ isActive }) => (isActive ? 'active' : undefined)}
+              onClick={closeMenu}
+            >
+              Търсене
+            </NavLink>
 
             <NavLink
               to="/events"
