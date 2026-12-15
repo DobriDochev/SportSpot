@@ -47,4 +47,22 @@ public interface FacilityRepository extends JpaRepository<Facility, UUID> {
             """)
     Optional<Facility> findActiveByIdWithDetails(@Param("id") UUID id);
     List<Facility> findAllByOwner_IdAndManagementType(UUID ownerId, String managementType);
+
+    @Query("""
+        SELECT DISTINCT f
+        FROM Facility f
+        LEFT JOIN FETCH f.sports
+        WHERE f.owner.id = :ownerId
+        ORDER BY f.name ASC
+        """)
+    List<Facility> findAllByOwnerId(@Param("ownerId") UUID ownerId);
+
+    @Query("""
+        SELECT DISTINCT f
+        FROM Facility f
+        LEFT JOIN FETCH f.sports
+        LEFT JOIN FETCH f.owner
+        WHERE f.id = :id
+        """)
+    Optional<Facility> findByIdWithOwnerAndSports(@Param("id") UUID id);
 }

@@ -81,4 +81,7 @@ public class Facility {
             this.sports.remove(sport);
         }
     }
+
+    @Column(columnDefinition = "TEXT")
+    private String description;
 }
