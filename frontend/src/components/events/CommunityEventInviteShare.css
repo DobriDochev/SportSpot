@@ -1,0 +1,135 @@
+.community-invite-share {
+  display: flex;
+  flex-direction: column;
+  gap: 13px;
+  width: 100%;
+  padding: 20px;
+  border: 1px solid #dce8df;
+  border-radius: 11px;
+  background: #f7faf7;
+}
+
+.community-invite-share-heading {
+  display: flex;
+  align-items: flex-start;
+  gap: 13px;
+}
+
+.community-invite-share-heading > span {
+  display: grid;
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: 10px;
+  background: var(--color-primary-light);
+  font-size: 20px;
+}
+
+.community-invite-share-heading h3 {
+  margin: 0 0 5px;
+  color: var(--color-primary);
+  font-size: 16px;
+}
+
+.community-invite-share-heading p {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.community-invite-share label {
+  margin-top: 5px;
+  color: var(--color-text);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.community-invite-share input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #dce5df;
+  border-radius: 7px;
+  outline: none;
+  background: var(--color-white);
+  color: var(--color-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.community-invite-share input:focus {
+  border-color: #43856b;
+  box-shadow: 0 0 0 3px rgba(67, 133, 107, 0.12);
+}
+
+.community-invite-share-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.community-invite-copy-button,
+.community-invite-share-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: 44px;
+  padding: 10px 13px;
+  border: 1px solid var(--color-primary);
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    color 0.2s ease;
+}
+
+.community-invite-copy-button {
+  background: var(--color-white);
+  color: var(--color-primary);
+}
+
+.community-invite-copy-button:hover {
+  background: var(--color-primary-light);
+}
+
+.community-invite-share-button {
+  background: var(--color-primary);
+  color: var(--color-white);
+}
+
+.community-invite-share-button:hover {
+  background: #20594d;
+}
+
+.community-invite-share-button span {
+  color: var(--color-accent);
+  font-size: 16px;
+}
+
+.community-invite-copy-button:focus-visible,
+.community-invite-share-button:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+
+.community-invite-share-message {
+  margin: 0;
+  color: #28643a;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@media (max-width: 480px) {
+  .community-invite-share {
+    padding: 16px;
+  }
+
+  .community-invite-share-actions {
+    grid-template-columns: 1fr;
+  }
+}

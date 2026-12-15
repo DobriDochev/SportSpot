@@ -1,3 +1,4 @@
+
 package sportspot.events;
 
 import jakarta.validation.Valid;
@@ -13,6 +14,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
+import sportspot.identity.repository.AppUserRepository;
 
 import java.util.UUID;
 
@@ -21,6 +23,7 @@ import java.util.UUID;
 public class CommunityEventController {
 
     private final CommunityEventService communityEventService;
+    private final AppUserRepository appUserRepository;
 
     @PostMapping("/api/v1/events")
     @PreAuthorize("hasRole('PLAYER')")
@@ -29,33 +32,50 @@ public class CommunityEventController {
             Authentication authentication
     ) {
         UUID organizerId = extractUserId(authentication);
-        CreateCommunityEventResponse created = communityEventService.createEvent(organizerId, request);
+        CreateCommunityEventResponse created =
+                communityEventService.createEvent(organizerId, request);
+
         return ResponseEntity.status(HttpStatus.CREATED).body(created);
     }
 
     @GetMapping("/api/v1/invites/{token}")
-    public ResponseEntity<PublicCommunityEventResponse> getInvite(@PathVariable("token") String token) {
-        PublicCommunityEventResponse response = communityEventService.getPublicEventByToken(token);
+    public ResponseEntity<PublicCommunityEventResponse> getInvite(
+            @PathVariable("token") String token
+    ) {
+        PublicCommunityEventResponse response =
+                communityEventService.getPublicEventByToken(token);
+
         return ResponseEntity.ok(response);
     }
 
     private UUID extractUserId(Authentication authentication) {
         if (authentication == null || !authentication.isAuthenticated()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Изисква се вход");
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Изисква се вход"
+            );
         }
-        String subject = null;
+
+        String subject;
+
         if (authentication.getPrincipal() instanceof Jwt jwt) {
             subject = jwt.getSubject();
-        } else if (authentication.getName() != null && !authentication.getName().isBlank()) {
+        } else {
             subject = authentication.getName();
         }
-        if (subject == null) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Липсва идентификатор на потребителя");
+
+        if (subject == null || subject.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.UNAUTHORIZED,
+                    "Липсва идентификатор на потребителя"
+            );
         }
-        try {
-            return UUID.fromString(subject);
-        } catch (IllegalArgumentException ex) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Невалиден идентификатор на потребителя");
-        }
+
+        return appUserRepository.findByCanonicalEmail(subject)
+                .map(account -> account.getId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.UNAUTHORIZED,
+                        "Потребителят не е намерен"
+                ));
     }
 }
