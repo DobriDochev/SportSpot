@@ -1,4 +1,5 @@
-﻿import type { ReactNode } from 'react';
+﻿
+import type { ReactNode } from 'react';
 import './App.css';
 
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
@@ -6,6 +7,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import MainLayout from './components/layout/MainLayout';
 import HomePage from './pages/HomePage';
 import FacilitiesPage from './pages/FacilitiesPage';
+import SearchPage from './pages/SearchPage';
 import EventsPage from './pages/EventsPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -45,6 +47,7 @@ function App() {
           <Route element={<MainLayout />}>
             <Route index element={<HomePage />} />
             <Route path="facilities" element={<FacilitiesPage />} />
+            <Route path="search" element={<SearchPage />} />
             <Route path="events" element={<EventsPage />} />
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
