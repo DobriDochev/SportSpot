@@ -39,9 +39,9 @@ jobs:
       - name: Grant execute permission for gradlew
         run: chmod +x ./gradlew
 
-      - name: Run integration and unit tests
+      - name: Build backend and run tests
         env:
           TEST_DB_URL: jdbc:postgresql://localhost:5432/sportspot_test
           TEST_DB_USERNAME: postgres
           TEST_DB_PASSWORD: postgres
-        run: ./gradlew test
+        run: ./gradlew build

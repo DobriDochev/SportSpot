@@ -1,25 +1,32 @@
 package sportspot.booking;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.ActiveProfiles;
+import sportspot.testing.IntegrationTest;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.client.RestClientException;
 import sportspot.common.exception.BusinessRuleException;
 import sportspot.config.LifecycleScheduler;
+import sportspot.identity.config.AccessTokens;
+import sportspot.identity.repository.AppUserRepository;
+import sportspot.weather.service.WeatherService;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -29,10 +36,36 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.when;
+import static org.hamcrest.Matchers.hasItem;
+import static org.hamcrest.Matchers.not;
+import static org.springframework.http.HttpHeaders.AUTHORIZATION;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
+@IntegrationTest
 class CalendarOverlapIntegrationTest {
+
+    @Autowired
+    private WeatherService weatherService;
+
+    @Autowired
+    private MockMvc mvc;
+
+    @Autowired
+    private ObjectMapper json;
+
+    @Autowired
+    private AccessTokens tokens;
+
+    @Autowired
+    private AppUserRepository users;
 
     @Autowired
     private PlayerBookingService playerBookingService;
@@ -117,91 +150,136 @@ class CalendarOverlapIntegrationTest {
     void concurrentBookingsForSameSlotAllowOnlyOneActiveEntry() throws Exception {
         Instant startAt = Instant.now().plus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
-
+        String request = """
+                {"startAt":"%s","endAt":"%s"}
+                """.formatted(startAt, endAt);
+        List<String> players = List.of(bearerFor(playerId), bearerFor(player2Id));
         CountDownLatch ready = new CountDownLatch(2);
         CountDownLatch start = new CountDownLatch(1);
+        List<MvcResult> results;
 
-        Callable<Integer> attempt = () -> {
-            authenticateAs(playerEmail, "PLAYER");
-            ready.countDown();
-            start.await(5, TimeUnit.SECONDS);
-            try {
-                playerBookingService.createPendingBooking(facilityId, startAt, endAt);
-                return 201;
-            } catch (BusinessRuleException ex) {
-                System.err.println("Concurrent booking BusinessRuleException: status=" + ex.getStatus()
-                        + ", code=" + ex.getCode() + ", message=" + ex.getMessage());
-                return ex.getStatus().value();
-            } finally {
-                SecurityContextHolder.clearContext();
-            }
-        };
-
-        int status1;
-        int status2;
         try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
-            Future<Integer> f1 = pool.submit(attempt);
-            Future<Integer> f2 = pool.submit(attempt);
+            List<Future<MvcResult>> attempts = players.stream()
+                    .map(bearer -> pool.submit(() -> {
+                        ready.countDown();
+                        assertTrue(start.await(5, TimeUnit.SECONDS));
+                        return mvc.perform(post("/api/v1/facilities/{id}/bookings", facilityId)
+                                        .header(AUTHORIZATION, bearer)
+                                        .contentType(APPLICATION_JSON).content(request))
+                                .andReturn();
+                    }))
+                    .toList();
             assertTrue(ready.await(5, TimeUnit.SECONDS));
             start.countDown();
-            status1 = f1.get(10, TimeUnit.SECONDS);
-            status2 = f2.get(10, TimeUnit.SECONDS);
+            results = List.of(attempts.getFirst().get(10, TimeUnit.SECONDS),
+                    attempts.getLast().get(10, TimeUnit.SECONDS));
         }
 
-        List<Integer> results = List.of(status1, status2);
-        assertTrue(results.contains(201), "Expected 201 in results, got: " + results);
-        assertTrue(results.contains(HttpStatus.CONFLICT.value()), "Expected 409 in results, got: " + results);
+        var responses = results.stream().map(MvcResult::getResponse).toList();
+        assertEquals(List.of(201, 409), responses.stream().map(response -> response.getStatus()).sorted().toList());
+        var conflict = responses.stream().filter(response -> response.getStatus() == 409).findFirst().orElseThrow();
+        String code = json.readTree(conflict.getContentAsString()).path("code").asText();
+        assertTrue(List.of("CALENDAR_OVERLAP", "CONCURRENT_MODIFICATION").contains(code),
+                "Unexpected booking conflict code: " + code);
+        assertEquals(List.of("PENDING"), jdbcTemplate.queryForList("""
+                SELECT status FROM calendar_entry
+                WHERE facility_id = ? AND kind = 'BOOKING' AND start_at = ? AND end_at = ?
+                """, String.class, facilityId, Timestamp.from(startAt), Timestamp.from(endAt)));
+    }
 
-        Integer activeCount = jdbcTemplate.queryForObject(
-                """
-                SELECT COUNT(*) FROM calendar_entry
-                WHERE facility_id = ?
-                  AND ((kind = 'BOOKING' AND status IN ('PENDING', 'CONFIRMED'))
-                       OR (kind = 'EXTERNAL_BLOCK' AND status = 'ACTIVE'))
-                """,
-                Integer.class,
-                facilityId
-        );
-        assertEquals(1, activeCount);
+    private String bearerFor(UUID userId) {
+        return "Bearer " + tokens.issue(users.findById(userId).orElseThrow());
     }
 
     @Test
-    void externalBlockPreventsOverlappingBookingWith409AndLeavesCalendarUnchanged() {
+    void weatherOutageDoesNotBlockCatalogBookingOrCommunityEvent() throws Exception {
+        UUID publicFacilityId = UUID.randomUUID();
+        UUID sportId = UUID.randomUUID();
+        Instant startAt = Instant.now().plus(3, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+        Instant endAt = startAt.plus(Duration.ofHours(1));
+        String player = bearerFor(playerId);
+        when(weatherService.getWeatherData("Sofia")).thenThrow(new RestClientException("Weather provider unavailable"));
+
+        try {
+            jdbcTemplate.update("""
+                    INSERT INTO sport (id, code, name, weight_temp, weight_wind, weight_precipitation)
+                    VALUES (?, ?, 'Test weather sport', 0.500, 0.300, 0.200)
+                    """, sportId, "WEATHER_" + sportId);
+            jdbcTemplate.update("""
+                    INSERT INTO facility (id, name, address, latitude, longitude, indoor, management_type)
+                    VALUES (?, 'Outdoor test court', 'Sofia', 42.6977, 23.3219, false, 'PUBLIC')
+                    """, publicFacilityId);
+
+            mvc.perform(get("/api/v1/facilities"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].id", hasItem(publicFacilityId.toString())));
+            mvc.perform(get("/api/v1/facilities/{id}", publicFacilityId))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.id").value(publicFacilityId.toString()));
+            mvc.perform(post("/api/v1/facilities/{id}/bookings", facilityId)
+                            .header(AUTHORIZATION, player).contentType(APPLICATION_JSON).content("""
+                                    {"startAt":"%s","endAt":"%s"}
+                                    """.formatted(startAt, endAt)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.status").value("PENDING"));
+            var event = mvc.perform(post("/api/v1/events")
+                            .header(AUTHORIZATION, player).contentType(APPLICATION_JSON).content("""
+                                    {"facilityId":"%s","sportId":"%s","title":"Outdoor match",
+                                     "startAt":"%s","endAt":"%s"}
+                                    """.formatted(publicFacilityId, sportId, startAt, endAt)))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.status").value("ACTIVE"))
+                    .andExpect(jsonPath("$.inviteToken").isNotEmpty())
+                    .andReturn();
+            verifyNoInteractions(weatherService);
+
+            String inviteToken = json.readTree(event.getResponse().getContentAsString()).path("inviteToken").asText();
+            mvc.perform(get("/api/v1/invites/{token}", inviteToken))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.title").value("Outdoor match"))
+                    .andExpect(jsonPath("$.weather.available").value(false));
+            verify(weatherService).getWeatherData("Sofia");
+        } finally {
+            jdbcTemplate.update("DELETE FROM community_event WHERE facility_id = ?", publicFacilityId);
+            jdbcTemplate.update("DELETE FROM facility WHERE id = ?", publicFacilityId);
+            jdbcTemplate.update("DELETE FROM sport WHERE id = ?", sportId);
+        }
+    }
+
+    @Test
+    void externalBlockAppearsInCalendarAndPreventsOverlappingBooking() throws Exception {
         Instant startAt = Instant.now().plus(4, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
+        String request = """
+                {"startAt":"%s","endAt":"%s"}
+                """.formatted(startAt, endAt);
+        String blockPath = "/api/v1/owner/facilities/{facilityId}/blocks";
+        String owner = bearerFor(ownerId);
+        mvc.perform(post(blockPath, facilityId).header(AUTHORIZATION, owner)
+                        .contentType(APPLICATION_JSON).content(request))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.facilityId").value(facilityId.toString()))
+                .andExpect(jsonPath("$.status").value("ACTIVE"));
 
-        authenticateAs(ownerEmail, "OWNER");
-        externalBlockService.create(facilityId, startAt, endAt, "Резервация по телефон");
-        SecurityContextHolder.clearContext();
+        mvc.perform(get("/api/v1/facilities/{facilityId}/calendar", facilityId)
+                        .param("from", startAt.toString()).param("to", endAt.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.busySlots[0].kind").value("EXTERNAL_BLOCK"))
+                .andExpect(jsonPath("$.busySlots[0].status").value("ACTIVE"))
+                .andExpect(jsonPath("$.freeSlots").isEmpty());
 
-        Integer countAfterBlock = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM calendar_entry WHERE facility_id = ?",
-                Integer.class,
-                facilityId
-        );
-        assertEquals(1, countAfterBlock);
+        mvc.perform(post(blockPath, facilityId).header(AUTHORIZATION, owner)
+                        .contentType(APPLICATION_JSON).content(request))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CALENDAR_OVERLAP"));
+        mvc.perform(post("/api/v1/facilities/{id}/bookings", facilityId)
+                        .header(AUTHORIZATION, bearerFor(playerId))
+                        .contentType(APPLICATION_JSON).content(request))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CALENDAR_OVERLAP"));
 
-        authenticateAs(playerEmail, "PLAYER");
-        HttpStatus conflictStatus = null;
-        String errorCode = null;
-        try {
-            playerBookingService.createPendingBooking(facilityId, startAt, endAt);
-        } catch (BusinessRuleException ex) {
-            conflictStatus = ex.getStatus();
-            errorCode = ex.getCode();
-        } finally {
-            SecurityContextHolder.clearContext();
-        }
-
-        assertEquals(HttpStatus.CONFLICT, conflictStatus);
-        assertEquals("CALENDAR_OVERLAP", errorCode);
-
-        Integer countAfterConflict = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM calendar_entry WHERE facility_id = ?",
-                Integer.class,
-                facilityId
-        );
-        assertEquals(countAfterBlock, countAfterConflict);
+        assertEquals(List.of("EXTERNAL_BLOCK"), jdbcTemplate.queryForList(
+                "SELECT kind FROM calendar_entry WHERE facility_id = ?", String.class, facilityId));
     }
 
     @Test
@@ -259,31 +337,45 @@ class CalendarOverlapIntegrationTest {
         SecurityContextHolder.clearContext();
     }
 
-    @Test
-    void pendingToConfirmedKeepsSlotBlocked() {
+    @ParameterizedTest
+    @CsvSource({"CONFIRMED, 409, code, CALENDAR_OVERLAP", "REJECTED, 201, status, PENDING"})
+    void ownerDecisionControlsWhetherAnotherPlayerCanBookTheSlot(
+            String decision, int retryStatus, String retryField, String retryValue) throws Exception {
         Instant startAt = Instant.now().plus(3, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
+        String request = """
+                {"startAt":"%s","endAt":"%s"}
+                """.formatted(startAt, endAt);
+        String bookings = "/api/v1/facilities/{id}/bookings";
+        String pendingBookings = "/api/v1/owner/bookings/pending";
+        String owner = bearerFor(ownerId);
+        var created = mvc.perform(post(bookings, facilityId).header(AUTHORIZATION, bearerFor(playerId))
+                        .contentType(APPLICATION_JSON).content(request))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andExpect(jsonPath("$.expiresAt").isNotEmpty())
+                .andReturn();
+        String bookingId = json.readTree(created.getResponse().getContentAsString()).path("bookingId").asText();
+        mvc.perform(get(pendingBookings).header(AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", hasItem(bookingId)));
 
-        authenticateAs(playerEmail, "PLAYER");
-        CalendarEntry pending = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
-
-        authenticateAs(ownerEmail, "OWNER");
-        bookingDecisionService.decide(pending.getId(), BookingDecision.CONFIRMED);
-
-        String status = jdbcTemplate.queryForObject(
-                "SELECT status FROM calendar_entry WHERE id = ?",
-                String.class,
-                pending.getId()
-        );
-        assertEquals("CONFIRMED", status);
-
-        authenticateAs(player2Email, "PLAYER");
-        BusinessRuleException ex = assertThrows(
-                BusinessRuleException.class,
-                () -> playerBookingService.createPendingBooking(facilityId, startAt, endAt)
-        );
-        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
-        SecurityContextHolder.clearContext();
+        mvc.perform(patch("/api/v1/owner/bookings/{id}", bookingId).header(AUTHORIZATION, owner)
+                        .contentType(APPLICATION_JSON).content("""
+                                {"decision":"%s"}
+                                """.formatted(decision)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.bookingId").value(bookingId))
+                .andExpect(jsonPath("$.status").value(decision));
+        assertEquals(decision, jdbcTemplate.queryForObject(
+                "SELECT status FROM calendar_entry WHERE id = ?", String.class, UUID.fromString(bookingId)));
+        mvc.perform(get(pendingBookings).header(AUTHORIZATION, owner))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[*].id", not(hasItem(bookingId))));
+        mvc.perform(post(bookings, facilityId).header(AUTHORIZATION, bearerFor(player2Id))
+                        .contentType(APPLICATION_JSON).content(request))
+                .andExpect(status().is(retryStatus))
+                .andExpect(jsonPath("$." + retryField).value(retryValue));
     }
 
     @Test
@@ -308,29 +400,6 @@ class CalendarOverlapIntegrationTest {
                 "SELECT status FROM calendar_entry WHERE id = ?", String.class, bookingId));
     }
 
-    @Test
-    void pendingToRejectedReleasesSlotImmediately() {
-        Instant startAt = Instant.now().plus(5, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
-        Instant endAt = startAt.plus(Duration.ofHours(1));
-
-        authenticateAs(playerEmail, "PLAYER");
-        CalendarEntry pending = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
-
-        authenticateAs(ownerEmail, "OWNER");
-        bookingDecisionService.decide(pending.getId(), BookingDecision.REJECTED);
-
-        String status = jdbcTemplate.queryForObject(
-                "SELECT status FROM calendar_entry WHERE id = ?",
-                String.class,
-                pending.getId()
-        );
-        assertEquals("REJECTED", status);
-
-        authenticateAs(player2Email, "PLAYER");
-        CalendarEntry newBooking = playerBookingService.createPendingBooking(facilityId, startAt, endAt);
-        assertEquals("PENDING", newBooking.getStatus());
-        SecurityContextHolder.clearContext();
-    }
 
     @Test
     void externalBlockAppearsInPublicCalendar() {

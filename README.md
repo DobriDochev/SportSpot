@@ -1,5 +1,17 @@
 # SportSpot backend
 
+## Интеграционни тестове
+
+За локално изпълнение с Docker Compose стартирайте PostgreSQL и създайте отделната база `sportspot_test` еднократно. Flyway прилага миграциите при стартиране на тестовете.
+
+```powershell
+docker compose up -d --wait
+docker compose exec postgres createdb -U sportspot sportspot_test
+.\gradlew.bat test
+```
+
+Тестовият профил използва локалните Compose настройки по подразбиране. За друга тестова база задайте `TEST_DB_URL`, `TEST_DB_USERNAME` и `TEST_DB_PASSWORD`. GitHub Actions задава същите променливи за собствената си PostgreSQL услуга. Интеграционните тестове заместват метеорологичната услуга с mock.
+
 Backend приложението е Spring Boot модулен монолит, който се изгражда с Gradle Wrapper. Изисква JDK 22 и достъп до PostgreSQL. При първото изпълнение Gradle изтегля дистрибуцията и зависимостите.
 
 ## PostgreSQL

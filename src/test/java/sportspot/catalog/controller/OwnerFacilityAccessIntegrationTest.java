@@ -3,10 +3,8 @@ package sportspot.catalog.controller;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
+import sportspot.testing.IntegrationTest;
 import org.springframework.test.web.servlet.MockMvc;
 import sportspot.identity.config.AccessTokens;
 import sportspot.identity.repository.AppUserRepository;
@@ -20,9 +18,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@AutoConfigureMockMvc
-@ActiveProfiles("test")
+@IntegrationTest
 class OwnerFacilityAccessIntegrationTest {
     private static final String OWNER_FACILITY_PROFILE = "/api/v1/owner/facilities/{id}/profile";
     private static final String UPDATE = """
