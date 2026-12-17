@@ -52,10 +52,7 @@ public class WeatherService {
                 .toList();
     }
 
-    /**
-     * @deprecated Legacy OpenWeatherMap prototype kept temporarily for WeatherController compatibility.
-     */
-    @Deprecated(forRemoval = true)
+    // Legacy OpenWeatherMap method retained for WeatherController and existing test compatibility
     public WeatherData getWeatherData(final String city) {
         final OpenWeatherResponse response = legacyRestClient.get()
                 .uri(BASE_URL + "?q={city}&appid={key}&units=metric", city, API_KEY)
