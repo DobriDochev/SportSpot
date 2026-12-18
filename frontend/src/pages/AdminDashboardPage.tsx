@@ -15,7 +15,7 @@ import type {
   DataReportSummary,
   ReportStatus,
   ReportTargetField,
-} from '../types/report';
+} from '../types/reports';
 
 type StatusFilter = ReportStatus | 'ALL';
 

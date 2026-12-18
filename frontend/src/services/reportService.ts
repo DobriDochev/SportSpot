@@ -5,7 +5,7 @@ import type {
   DataReportSummary,
   ReportStatus,
   ReviewReportRequest,
-} from '../types/report';
+} from '../types/reports';
 
 /**
  * Retrieves all data reports for administrators.
