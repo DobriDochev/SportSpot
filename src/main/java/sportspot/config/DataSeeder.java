@@ -50,7 +50,10 @@ public class DataSeeder implements CommandLineRunner {
         seedUsers();
         Map<String, Sport> sportsByName = seedSports();
         seedFacilities(sportsByName);
+        linkManagedFacilitiesToDemoOwner();
     }
+
+    private static final String DEMO_OWNER_EMAIL = "owner@sportspot.bg";
 
     private void seedUsers() {
         List<AppUser> users = List.of(
@@ -62,7 +65,7 @@ public class DataSeeder implements CommandLineRunner {
                         .active(true)
                         .build(),
                 AppUser.builder()
-                        .email("owner@sportspot.bg")
+                        .email(DEMO_OWNER_EMAIL)
                         .passwordHash(passwordEncoder.encode("Owner123!"))
                         .displayName("Петър Собственик")
                         .role(Role.OWNER)
@@ -207,5 +210,24 @@ public class DataSeeder implements CommandLineRunner {
         }
 
         log.info("Facilities seeding finished: {} added, {} total.", inserted, facilityRepository.count());
+    }
+
+    /**
+     * Gives every MANAGED facility without an owner to the demo owner, including
+     * facilities seeded before this step existed. Facilities that already have
+     * an owner are left alone.
+     */
+    private void linkManagedFacilitiesToDemoOwner() {
+        AppUser owner = appUserRepository.findByEmail(DEMO_OWNER_EMAIL).orElse(null);
+        if (owner == null) {
+            log.warn("Demo owner {} not found; managed facilities were not linked.", DEMO_OWNER_EMAIL);
+            return;
+        }
+
+        List<Facility> unowned = facilityRepository.findAllByManagementTypeAndOwnerIsNull("MANAGED");
+        unowned.forEach(facility -> facility.setOwner(owner));
+        facilityRepository.saveAll(unowned);
+
+        log.info("Linked {} managed facilities to {}.", unowned.size(), DEMO_OWNER_EMAIL);
     }
 }
