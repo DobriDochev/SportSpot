@@ -432,10 +432,10 @@ public class SearchService {
     }
 
     private static TimeWindow validateAndResolveWindow(SearchRequest request, Instant now) {
-        if (request.date() == null || request.startTime() == null || request.durationMinutes() == null) {
+        if (request.durationMinutes() == null) {
             throw new BusinessRuleException(
                     "SEARCH_TIME_REQUIRED",
-                    "Датата, началният час и продължителността са задължителни",
+                    "Продължителността е задължителна",
                     HttpStatus.BAD_REQUEST
             );
         }
@@ -450,8 +450,7 @@ public class SearchService {
             );
         }
 
-        ZonedDateTime startSofia = ZonedDateTime.of(request.date(), request.startTime(), SOFIA_ZONE);
-        Instant startUtc = startSofia.toInstant();
+        Instant startUtc = resolveStartUtc(request);
         Instant endUtc = startUtc.plus(Duration.ofMinutes(duration));
 
         if (!startUtc.isAfter(now)) {
@@ -472,6 +471,33 @@ public class SearchService {
         }
 
         return new TimeWindow(startUtc, endUtc);
+    }
+    
+    private static Instant resolveStartUtc(SearchRequest request) {
+        boolean hasStartAt = request.startAt() != null;
+        boolean hasDateOrTime = request.date() != null || request.startTime() != null;
+
+        if (hasStartAt && hasDateOrTime) {
+            throw new BusinessRuleException(
+                    "CONFLICTING_SEARCH_TIME",
+                    "Подайте или startAt, или date и startTime, но не и двете",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        if (hasStartAt) {
+            return request.startAt();
+        }
+
+        if (request.date() == null || request.startTime() == null) {
+            throw new BusinessRuleException(
+                    "SEARCH_TIME_REQUIRED",
+                    "Необходимо е да подадете startAt или дата и начален час",
+                    HttpStatus.BAD_REQUEST
+            );
+        }
+
+        return ZonedDateTime.of(request.date(), request.startTime(), SOFIA_ZONE).toInstant();
     }
 
     private static boolean isManaged(Facility facility) {
