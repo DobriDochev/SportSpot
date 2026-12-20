@@ -32,6 +32,12 @@ export interface SearchResultViewModel {
   weatherStatusLabel: string;
   weatherScore: number | null;
   weatherReason: string | null;
+}
 
+export interface SearchWeatherSummaryViewModel {
+  status: SearchWeatherStatus;
+  score: number | null;
+  notice: string | null;
+  indoorAlternativesRecommended: boolean;
   indoorAlternatives: SearchAlternativeViewModel[];
 }

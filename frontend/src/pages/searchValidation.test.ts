@@ -73,7 +73,7 @@ describe('validateSearchForm', () => {
     );
   });
 
-  it.each(['0', '-30', '1.5'])(
+  it.each(['0', '-30', '1.5', '29', '481'])(
     'rejects invalid duration: %s minutes',
     (durationMinutes) => {
       const values = {
@@ -84,10 +84,22 @@ describe('validateSearchForm', () => {
       expect(
         validateSearchForm(values, now).durationMinutes,
       ).toBe(
-        'Продължителността трябва да бъде положително цяло число в минути.',
+        'Продължителността трябва да бъде цяло число между 30 и 480 минути.',
       );
     },
   );
+
+it.each(['30', '480'])(
+  'accepts valid duration: %s minutes',
+  (durationMinutes) => {
+    const values = {
+      ...validValues,
+      durationMinutes,
+    };
+
+    expect(validateSearchForm(values, now)).toEqual({});
+  },
+);
 
   it('rejects a duration that exceeds the five-day horizon', () => {
     const values = {

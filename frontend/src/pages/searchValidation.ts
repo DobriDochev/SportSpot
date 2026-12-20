@@ -66,16 +66,17 @@ export function validateSearchForm(
 
   const duration = Number(values.durationMinutes);
 
-  const validDuration =
-    values.durationMinutes.trim() !== '' &&
-    Number.isInteger(duration) &&
-    duration > 0;
+    const validDuration =
+      values.durationMinutes.trim() !== '' &&
+      Number.isInteger(duration) &&
+      duration >= 30 &&
+      duration <= 480;
 
   if (!values.durationMinutes.trim()) {
     errors.durationMinutes = 'Моля, въведи продължителност.';
   } else if (!validDuration) {
     errors.durationMinutes =
-      'Продължителността трябва да бъде положително цяло число в минути.';
+      'Продължителността трябва да бъде цяло число между 30 и 480 минути.';
   }
 
   let selectedStart: Date | null = null;
