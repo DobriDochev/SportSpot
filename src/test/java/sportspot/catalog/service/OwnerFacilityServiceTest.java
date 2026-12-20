@@ -10,6 +10,7 @@ import sportspot.catalog.dto.FacilityDetailDto;
 import sportspot.catalog.dto.FacilitySummaryDto;
 import sportspot.catalog.dto.UpdateFacilityProfileRequest;
 import sportspot.catalog.entity.Facility;
+import sportspot.catalog.entity.OpeningHours;
 import sportspot.catalog.mapper.FacilityMapper;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.common.exception.BusinessRuleException;
@@ -64,7 +65,7 @@ class OwnerFacilityServiceTest {
                 .name("Спортен център Лозенец")
                 .owner(owner)
                 .surface("Акрил")
-                .openingHours("MONDAY: 08:00-22:00")
+                .openingHoursByDay(OpeningHours.parse("MONDAY: 08:00-22:00"))
                 .maintenanceStatus("ACTIVE")
                 .active(true)
                 .build();
