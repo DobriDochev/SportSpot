@@ -80,7 +80,37 @@ class SearchServiceTest {
                 Clock.fixed(FIXED_NOW, SOFIA)
         );
     }
+    @Test
+    void search_withIsoStartAt_resolvesWindowAndExecutesSearch() {
+        Facility outdoor = facility(
+                UUID.randomUUID(), "Южен парк", 42.6710, 23.3080, false, "PUBLIC", "ACTIVE", "08:00-22:00");
+        Instant slotStart = ZonedDateTime.of(TOMORROW, LocalTime.of(14, 0), SOFIA).toInstant();
 
+        when(facilityRepository.findActiveFacilities("TABLE_TENNIS", null))
+                .thenReturn(List.of(outdoor));
+        when(weatherService.getHourlyForecastWithFallback(eq(42.6710), eq(23.3080), any(), any()))
+                .thenReturn(availableInterval(new WeatherHour(slotStart, 21.0, 1.5, 2.0, 0.0)));
+
+        SearchRequest request = new SearchRequest(
+                "TABLE_TENNIS", null, slotStart, null, null, 60, null, 42.6977, 23.3219);
+
+        SearchResponse response = searchService.search(request);
+
+        assertThat(response.startAtUtc()).isEqualTo(slotStart);
+        assertThat(response.endAtUtc()).isEqualTo(slotStart.plusSeconds(3600));
+        assertThat(response.overallWeatherStatus()).isEqualTo(SuitabilityStatus.GREEN);
+    }
+
+    @Test
+    void search_bothStartAtAndDateProvided_throwsBusinessRuleException() {
+        Instant slotStart = ZonedDateTime.of(TOMORROW, LocalTime.of(14, 0), SOFIA).toInstant();
+        SearchRequest request = new SearchRequest(
+                "TABLE_TENNIS", null, slotStart, TOMORROW, LocalTime.of(14, 0), 60, null, null, null);
+
+        assertThatThrownBy(() -> searchService.search(request))
+                .isInstanceOf(BusinessRuleException.class);
+    }
+    
     @Test
     void search_exceedsFiveDayHorizon_throwsBusinessRuleException() {
         SearchRequest request = new SearchRequest(
