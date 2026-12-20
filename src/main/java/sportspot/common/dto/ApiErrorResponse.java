@@ -39,6 +39,16 @@ public record ApiErrorResponse(
             case "FACILITY_NOT_MANAGED" -> "Може да се зачисли само управляван обект.";
             case "OWNER_NOT_ACTIVE" -> "Зачисляването изисква активен собственик.";
             case "FORBIDDEN_ROLE" -> "Ролята ви не позволява тази операция.";
+            case "INVALID_SEARCH_REQUEST" -> "Заявката за търсене не може да бъде празна.";
+            case "SPORT_NOT_FOUND" -> "Избраният спорт не е намерен.";
+            case "SPORT_REQUIRED" -> "Изборът на спорт е задължителен.";
+            case "UNSUPPORTED_SPORT" -> "Избраният спорт не се поддържа.";
+            case "SEARCH_TIME_REQUIRED" -> "Необходимо е да подадете startAt или дата, начален час и продължителност.";
+            case "INVALID_DURATION" -> "Продължителността трябва да е между 30 и 480 минути.";
+            case "CONFLICTING_SEARCH_TIME" -> "Подайте или startAt, или date и startTime, но не и двете.";
+            case "PAST_SEARCH_TIME" -> "Началният час трябва да бъде в бъдещето.";
+            case "FORECAST_HORIZON_EXCEEDED" -> "Търсенето е допустимо само в рамките на 5-дневния прогнозен хоризонт.";
+            case "INVALID_COORDINATES" -> "Невалидни географски координати.";
             default -> null;
         };
         return message == null ? forStatus(status) : new ApiErrorResponse(status, code, message);
