@@ -72,6 +72,7 @@ describe('mapSearchResponse', () => {
     expect(mapped.results).toHaveLength(1);
     expect(mapped.results[0]).toEqual({
       facilityId: 'facility-1',
+      canBook: false,
       name: 'Тенис на маса Борисова градина',
       address: 'София, Борисова градина',
       facilityTypeLabel: 'Открит',

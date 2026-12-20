@@ -2,6 +2,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 
 import SearchResults from '../components/search/SearchResults';
+import FacilityBooking from '../components/search/FacilityBooking';
 import { ApiError } from '../services/api/client';
 import { searchFacilities } from '../services/searchService';
 import { mapSearchResponse } from '../services/searchMapper';
@@ -41,6 +42,7 @@ function SearchPage() {
   const [resultsState, setResultsState] =
     useState<SearchResultsState>('idle');
   const [results, setResults] = useState<SearchResultViewModel[]>([]);
+  const [period, setPeriod] = useState<{ startAt: Date; endAt: Date } | null>(null);
   const [weatherSummary, setWeatherSummary] =
     useState<SearchWeatherSummaryViewModel | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -79,6 +81,7 @@ function SearchPage() {
       const mappedResponse = mapSearchResponse(response);
 
       setResults(mappedResponse.results);
+      setPeriod({ startAt: new Date(response.startAtUtc), endAt: new Date(response.endAtUtc) });
       setWeatherSummary(mappedResponse.weatherSummary);
 
       setResultsState(
@@ -417,6 +420,9 @@ const request: SearchApiRequest = {
             weatherSummary={weatherSummary}
             errorMessage={errorMessage}
             onRetry={handleRetry}
+            renderAction={(result) => period && result.canBook
+              ? <FacilityBooking facilityId={result.facilityId} {...period} />
+              : null}
           />
         </section>
       </div>

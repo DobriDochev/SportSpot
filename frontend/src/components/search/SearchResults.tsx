@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
   SearchResultViewModel,
   SearchResultsState,
@@ -13,6 +14,7 @@ interface SearchResultsProps {
   errorMessage?: string | null;
   onRetry?: () => void;
   onSelectResult?: (facilityId: string) => void;
+  renderAction?: (result: SearchResultViewModel) => ReactNode;
   onSelectAlternative?: (facilityId: string) => void;
 }
 
@@ -36,6 +38,7 @@ function SearchResults({
   errorMessage,
   onRetry,
   onSelectResult,
+  renderAction,
   onSelectAlternative,
 }: SearchResultsProps) {
   if (state === 'idle') {
@@ -256,7 +259,7 @@ function SearchResults({
             </div>
           )}
 
-          {onSelectResult && (
+          {renderAction ? renderAction(result) : onSelectResult && (
             <button
               type="button"
               className="search-result-action"

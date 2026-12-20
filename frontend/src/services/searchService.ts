@@ -13,6 +13,7 @@ export function searchFacilities(
   request: SearchApiRequest,
 ): Promise<SearchApiResponse> {
   return apiRequest<SearchApiResponse>('search', {
+    authenticated: false,
     method: 'POST',
     body: JSON.stringify(request),
   });

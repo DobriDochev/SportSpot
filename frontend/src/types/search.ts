@@ -19,6 +19,7 @@ export interface SearchAlternativeViewModel {
 
 export interface SearchResultViewModel {
   facilityId: string;
+  canBook: boolean;
   name: string;
   address: string;
 

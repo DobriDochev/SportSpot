@@ -18,6 +18,8 @@ import userEvent from '@testing-library/user-event';
 
 import SearchPage from './SearchPage';
 import { searchFacilities } from '../services/searchService';
+import * as authSession from '../services/authSession';
+import * as apiClient from '../services/api/client';
 
 import type { SearchApiResponse } from '../types/searchApi';
 
@@ -107,6 +109,31 @@ async function fillValidSearchForm() {
 }
 
 describe('SearchPage', () => {
+  it('books an available managed facility using the UTC interval returned by search', async () => {
+    vi.mocked(searchFacilities).mockResolvedValueOnce({
+      ...validResponse,
+      results: [{ ...validResponse.results[0], managementType: 'MANAGED' }],
+    });
+    vi.spyOn(authSession, 'getAuthSession').mockReturnValue({
+      account: { role: 'PLAYER' },
+    } as NonNullable<ReturnType<typeof authSession.getAuthSession>>);
+    const request = vi.spyOn(apiClient, 'apiRequest').mockResolvedValue({ status: 'PENDING' });
+
+    render(<SearchPage />);
+    const user = await fillValidSearchForm();
+    await user.click(screen.getByRole('button', { name: /Потърси спортен терен/ }));
+    await user.click(await screen.findByRole('button', { name: 'Резервирай' }));
+
+    expect(request).toHaveBeenCalledWith('facilities/facility-1/bookings', {
+      method: 'POST',
+      body: JSON.stringify({
+        startAt: '2026-12-21T16:00:00.000Z',
+        endAt: '2026-12-21T17:00:00.000Z',
+      }),
+    });
+    expect(await screen.findByText(/чака потвърждение/)).toBeInTheDocument();
+  });
+
   it('renders the search form and initial results state', () => {
     render(<SearchPage />);
 

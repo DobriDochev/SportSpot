@@ -99,6 +99,8 @@ function mapFacility(
 
   return {
     facilityId: facility.facilityId,
+    canBook: facility.managementType === 'MANAGED' &&
+      facility.availabilityStatus === 'AVAILABLE' && facility.exclusiveReservationAvailable,
     name: facility.name,
     address: facility.address ?? '',
     facilityTypeLabel: getFacilityTypeLabel(facility.indoor),
