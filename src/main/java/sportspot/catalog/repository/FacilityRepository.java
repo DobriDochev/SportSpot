@@ -15,6 +15,7 @@ import java.util.UUID;
 @Repository
 public interface FacilityRepository extends JpaRepository<Facility, UUID> {
     boolean existsByName(String name);
+    List<Facility> findAllByManagementTypeAndOwnerIsNull(String managementType);
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select f from Facility f where f.id = :id")
