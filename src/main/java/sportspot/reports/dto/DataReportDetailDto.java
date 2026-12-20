@@ -3,7 +3,9 @@ package sportspot.reports.dto;
 import sportspot.reports.entity.ReportStatus;
 import sportspot.reports.entity.ReportTargetField;
 
+import java.time.DayOfWeek;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 public record DataReportDetailDto(
@@ -13,6 +15,7 @@ public record DataReportDetailDto(
         String facilityManagementType,
         String currentMaintenanceStatus,
         String currentOpeningHours,
+        Map<DayOfWeek, String> currentOpeningHoursByDay,
         UUID reporterId,
         String reporterDisplayName,
         String category,

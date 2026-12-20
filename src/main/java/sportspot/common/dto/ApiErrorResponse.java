@@ -34,7 +34,6 @@ public record ApiErrorResponse(
             case "REPORT_ALREADY_REVIEWED" -> "Сигналът вече е обработен.";
             case "INVALID_REPORT_CORRECTION" -> "Посочете поле и допустима стойност за корекция.";
             case "REJECTION_REASON_REQUIRED" -> "Посочете мотив за отхвърлянето.";
-            case "FACILITY_NOT_PUBLIC" -> "Сигнали могат да се подават само за обществени обекти.";
             case "ADMIN_ROLE_CONFLICT" -> "Администраторски акаунт не може да бъде активиран като собственик.";
             case "FACILITY_NOT_MANAGED" -> "Може да се зачисли само управляван обект.";
             case "OWNER_NOT_ACTIVE" -> "Зачисляването изисква активен собственик.";

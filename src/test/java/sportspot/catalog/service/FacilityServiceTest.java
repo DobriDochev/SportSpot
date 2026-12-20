@@ -9,6 +9,7 @@ import sportspot.catalog.dto.FacilityDetailDto;
 import sportspot.catalog.dto.FacilityFilterRequest;
 import sportspot.catalog.dto.FacilitySummaryDto;
 import sportspot.catalog.entity.Facility;
+import sportspot.catalog.entity.OpeningHours;
 import sportspot.catalog.entity.Sport;
 import sportspot.common.exception.ResourceNotFoundException;
 import sportspot.catalog.mapper.FacilityMapper;
@@ -70,7 +71,7 @@ class FacilityServiceTest {
                 .indoor(false)
                 .managementType("PUBLIC")
                 .surface("Asphalt")
-                .openingHours("07:00 - 22:00")
+                .openingHoursByDay(OpeningHours.parse("07:00-22:00"))
                 .maintenanceStatus("ACTIVE")
                 .active(true)
                 .owner(owner)
@@ -103,7 +104,7 @@ class FacilityServiceTest {
 
         assertEquals(facilityId, detail.id());
         assertEquals("Asphalt", detail.surface());
-        assertEquals("07:00 - 22:00", detail.openingHours());
+        assertEquals("07:00-22:00", detail.openingHours());
         assertEquals("Петър Собственик", detail.ownerDisplayName());
         assertTrue(detail.active());
     }

@@ -2,10 +2,14 @@ package sportspot.catalog.entity;
 
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.DynamicUpdate;
 import sportspot.identity.model.AppUser;
 
+import java.time.DayOfWeek;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -50,8 +54,14 @@ public class Facility {
     @Column(length = 100)
     private String surface;
 
-    @Column(name = "opening_hours", length = 200)
-    private String openingHours;
+    /** Empty when unspecified; otherwise a missing day means the facility is closed. */
+    @ElementCollection
+    @CollectionTable(name = "facility_opening_hours", joinColumns = @JoinColumn(name = "facility_id"))
+    @MapKeyColumn(name = "day_of_week", length = 9)
+    @MapKeyEnumerated(EnumType.STRING)
+    @BatchSize(size = 50)
+    @Builder.Default
+    private Map<DayOfWeek, DailyHours> openingHoursByDay = new HashMap<>();
 
     @Column(name = "maintenance_status", nullable = false, length = 50)
     @Builder.Default
@@ -69,6 +79,15 @@ public class Facility {
     )
     @Builder.Default
     private Set<Sport> sports = new HashSet<>();
+
+    public String getOpeningHours() {
+        return OpeningHours.format(openingHoursByDay);
+    }
+
+    public void setOpeningHoursByDay(Map<DayOfWeek, DailyHours> week) {
+        openingHoursByDay.clear();
+        openingHoursByDay.putAll(week);
+    }
 
     public void addSport(Sport sport) {
         if (sport != null) {

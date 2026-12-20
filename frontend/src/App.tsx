@@ -13,6 +13,7 @@ import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import OwnerDashboardPage from './pages/OwnerDashboardPage';
 import AdminDashboardPage from './pages/AdminDashboardPage';
+import ComplaintPage from './pages/ComplaintPage';
 import InvitePage from './pages/InvitePage';
 import NotFoundPage from './pages/NotFoundPage';
 
@@ -51,6 +52,15 @@ function App() {
             <Route path="events" element={<EventsPage />} />
             <Route path="login" element={<LoginPage />} />
             <Route path="register" element={<RegisterPage />} />
+
+            <Route
+              path="complaints"
+              element={
+                <RequireRole requiredRole="PLAYER">
+                  <ComplaintPage />
+                </RequireRole>
+              }
+            />
 
             <Route
               path="owner"

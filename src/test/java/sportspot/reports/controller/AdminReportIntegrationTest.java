@@ -53,8 +53,12 @@ class AdminReportIntegrationTest {
         insertAccount(adminId, Role.ADMIN);
         insertAccount(playerId, Role.PLAYER);
         jdbc.update("""
-                INSERT INTO facility (id, name, latitude, longitude, indoor, management_type, opening_hours)
-                VALUES (?, 'Reported facility', 42.6977, 23.3219, true, 'PUBLIC', '08:00-18:00')
+                INSERT INTO facility (id, name, latitude, longitude, indoor, management_type)
+                VALUES (?, 'Reported facility', 42.6977, 23.3219, true, 'PUBLIC')
+                """, facilityId);
+        jdbc.update("""
+                INSERT INTO facility_opening_hours (facility_id, day_of_week, closed, opens_at, closes_at)
+                VALUES (?, 'MONDAY', FALSE, '08:00', '18:00')
                 """, facilityId);
         jdbc.update("""
                 INSERT INTO data_report (id, facility_id, reporter_id, category, description,
@@ -95,13 +99,65 @@ class AdminReportIntegrationTest {
         mvc.perform(get(REPORTS).param("status", "APPROVED").header(AUTHORIZATION, admin))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[*].id", hasItem(reportId.toString())));
-        assertEquals("09:00-17:00", jdbc.queryForObject(
-                "SELECT opening_hours FROM facility WHERE id = ?", String.class, facilityId));
+        assertEquals(7, jdbc.queryForObject("""
+                SELECT COUNT(*) FROM facility_opening_hours
+                WHERE facility_id = ? AND opens_at = '09:00' AND closes_at = '17:00'
+                """, Integer.class, facilityId));
 
         mvc.perform(patch(REPORT, reportId).header(AUTHORIZATION, admin)
                         .contentType(APPLICATION_JSON).content(APPROVAL))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("REPORT_ALREADY_REVIEWED"));
+    }
+
+    @Test
+    void adminCanUpdateTheReportedFacilityBeforeAndAfterReview() throws Exception {
+        String admin = bearerFor(adminId);
+        mvc.perform(patch(REPORT + "/facility", reportId).header(AUTHORIZATION, admin)
+                        .contentType(APPLICATION_JSON)
+                        .content("""
+                                {"openingHoursByDay":{"MONDAY":"10:00-16:00","SUNDAY":"CLOSED"},
+                                 "maintenanceStatus":"UNDER_MAINTENANCE"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.currentOpeningHours").value("MONDAY: 10:00-16:00; SUNDAY: CLOSED"))
+                .andExpect(jsonPath("$.currentOpeningHoursByDay.SUNDAY").value("CLOSED"))
+                .andExpect(jsonPath("$.currentMaintenanceStatus").value("UNDER_MAINTENANCE"));
+
+        jdbc.update("UPDATE data_report SET status = 'APPROVED' WHERE id = ?", reportId);
+        mvc.perform(patch(REPORT + "/facility", reportId).header(AUTHORIZATION, admin)
+                        .contentType(APPLICATION_JSON).content("""
+                                {"maintenanceStatus":"ACTIVE"}
+                                """))
+                .andExpect(status().isOk());
+        assertFacility("MONDAY 10:00:00-16:00:00; SUNDAY closed", "ACTIVE");
+    }
+
+    @Test
+    void invalidOrUnauthorizedFacilityUpdatesChangeNothing() throws Exception {
+        for (String body : new String[]{"{}", "{\"openingHoursByDay\":{}}",
+                "{\"openingHoursByDay\":{\"MONDAY\":\"whenever\"}}",
+                "{\"openingHoursByDay\":{\"MONDAY\":\"18:00-08:00\"}}", "{\"maintenanceStatus\":\"BROKEN\"}"}) {
+            mvc.perform(patch(REPORT + "/facility", reportId).header(AUTHORIZATION, bearerFor(adminId))
+                            .contentType(APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest());
+        }
+        mvc.perform(patch(REPORT + "/facility", reportId).header(AUTHORIZATION, bearerFor(playerId))
+                        .contentType(APPLICATION_JSON).content("{\"openingHoursByDay\":{\"MONDAY\":\"10:00-16:00\"}}"))
+                .andExpect(status().isForbidden());
+        assertFacility("MONDAY 08:00:00-18:00:00", "ACTIVE");
+    }
+
+    private void assertFacility(String openingHours, String maintenanceStatus) {
+        var facility = jdbc.queryForMap("""
+                SELECT f.maintenance_status, STRING_AGG(h.day_of_week || ' '
+                    || COALESCE(h.opens_at || '-' || h.closes_at, 'closed'), '; ' ORDER BY h.day_of_week) AS hours
+                FROM facility f JOIN facility_opening_hours h ON h.facility_id = f.id
+                WHERE f.id = ? GROUP BY f.id
+                """, facilityId);
+        assertEquals(openingHours, facility.get("hours"));
+        assertEquals(maintenanceStatus, facility.get("maintenance_status"));
     }
 
     @Test

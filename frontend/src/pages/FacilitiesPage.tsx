@@ -3,6 +3,8 @@ import { useEffect, useState } from 'react';
 
 import FacilityMap from '../components/map/FacilityMap';
 
+import { formatOpeningHours } from '../services/openingHours';
+
 import {
   getFacilities,
   getFacilityById,
@@ -341,7 +343,9 @@ function FacilitiesPage() {
                     <div>
                       <dt>Работно време</dt>
                       <dd>
-                        {selectedFacility.openingHours || 'Не е посочено'}
+                        {selectedFacility.openingHours
+                          ? formatOpeningHours(selectedFacility.openingHours)
+                          : 'Не е посочено'}
                       </dd>
                     </div>
 

@@ -1,0 +1,45 @@
+.opening-hours-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.opening-hours-editor legend {
+  margin-bottom: 10px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.opening-hours-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  min-height: 44px;
+  font-size: 14px;
+}
+
+.opening-hours-day label,
+.opening-hours-times {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.opening-hours-times input {
+  padding: 8px 10px;
+  border: 1px solid #dce5df;
+  border-radius: 8px;
+  background: #fcfdfc;
+  color: var(--color-text);
+  font-size: 14px;
+}
+
+.opening-hours-closed {
+  color: var(--color-muted);
+}

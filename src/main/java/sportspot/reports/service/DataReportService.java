@@ -5,6 +5,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sportspot.catalog.entity.Facility;
+import sportspot.catalog.entity.OpeningHours;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.common.exception.BusinessRuleException;
 import sportspot.common.exception.ResourceNotFoundException;
@@ -15,6 +16,7 @@ import sportspot.reports.dto.CreateDataReportRequest;
 import sportspot.reports.dto.DataReportDetailDto;
 import sportspot.reports.dto.DataReportSummaryDto;
 import sportspot.reports.dto.ReviewDataReportRequest;
+import sportspot.reports.dto.UpdateReportedFacilityRequest;
 import sportspot.reports.mapper.DataReportMapper;
 import sportspot.reports.entity.DataReport;
 import sportspot.reports.entity.ReportStatus;
@@ -65,14 +67,6 @@ public class DataReportService {
                         "FACILITY_NOT_FOUND",
                         "Спортен обект с идентификатор " + facilityId + " не е намерен"
                 ));
-
-        if (!"PUBLIC".equalsIgnoreCase(facility.getManagementType())) {
-            throw new BusinessRuleException(
-                    "FACILITY_NOT_PUBLIC",
-                    "Сигнали за неточности от общността се подават само за обществени (PUBLIC) обекти",
-                    HttpStatus.BAD_REQUEST
-            );
-        }
 
         if (!request.isProposedValueValid()) {
             throw invalidCorrection();
@@ -169,6 +163,28 @@ public class DataReportService {
         return dataReportMapper.toDetailDto(updated);
     }
 
+    @PreAuthorize(ADMIN_ACCESS)
+    @Transactional
+    public DataReportDetailDto updateReportedFacility(UUID reportId, String adminEmail,
+                                                      UpdateReportedFacilityRequest request) {
+        requireActiveAdmin(adminEmail);
+        DataReport report = dataReportRepository.findByIdWithDetails(reportId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "REPORT_NOT_FOUND",
+                        "Сигнал с идентификатор " + reportId + " не е намерен"
+                ));
+
+        Facility facility = report.getFacility();
+        if (request.openingHoursByDay() != null) {
+            facility.setOpeningHoursByDay(OpeningHours.parseDays(request.openingHoursByDay()));
+        }
+        if (request.maintenanceStatus() != null) {
+            facility.setMaintenanceStatus(request.maintenanceStatus());
+        }
+        facilityRepository.save(facility);
+        return dataReportMapper.toDetailDto(report);
+    }
+
     private static BusinessRuleException invalidCorrection() {
         return new BusinessRuleException("INVALID_REPORT_CORRECTION",
                 "Посочете поле и допустима стойност за корекция.", HttpStatus.BAD_REQUEST);
@@ -185,7 +201,7 @@ public class DataReportService {
     private void applyCorrectionToFacility(Facility facility, ReportTargetField field, String newValue) {
         switch (field) {
             case MAINTENANCE_STATUS -> facility.setMaintenanceStatus(newValue);
-            case OPENING_HOURS -> facility.setOpeningHours(newValue);
+            case OPENING_HOURS -> facility.setOpeningHoursByDay(OpeningHours.parse(newValue));
         }
         facilityRepository.save(facility);
     }

@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import sportspot.catalog.dto.FacilityDetailDto;
 import sportspot.catalog.dto.OwnerFacilityUpdate;
+import sportspot.catalog.entity.OpeningHours;
 import sportspot.catalog.mapper.FacilityMapper;
 
 import java.util.UUID;
@@ -35,7 +36,7 @@ public class OwnerFacilityService {
             facility.setSurface(request.surface().strip());
         }
         if (request.openingHours() != null) {
-            facility.setOpeningHours(request.openingHours().strip());
+            facility.setOpeningHoursByDay(OpeningHours.parse(request.openingHours()));
         }
         if (request.maintenanceStatus() != null) {
             facility.setMaintenanceStatus(request.maintenanceStatus().strip());

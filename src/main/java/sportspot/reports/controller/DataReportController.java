@@ -14,6 +14,7 @@ import sportspot.reports.dto.CreateDataReportRequest;
 import sportspot.reports.dto.DataReportDetailDto;
 import sportspot.reports.dto.DataReportSummaryDto;
 import sportspot.reports.dto.ReviewDataReportRequest;
+import sportspot.reports.dto.UpdateReportedFacilityRequest;
 import sportspot.reports.entity.ReportStatus;
 import sportspot.reports.service.DataReportService;
 
@@ -67,6 +68,17 @@ public class DataReportController {
     ) {
         DataReportDetailDto reviewed = dataReportService.reviewReport(reportId, authentication.getName(), request);
         return ResponseEntity.ok(reviewed);
+    }
+
+    @PatchMapping("/admin/reports/{id}/facility")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<DataReportDetailDto> updateReportedFacility(
+            @PathVariable("id") UUID reportId,
+            @Valid @RequestBody UpdateReportedFacilityRequest request,
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                dataReportService.updateReportedFacility(reportId, authentication.getName(), request));
     }
 
     private AppUser resolveCurrentUser(Authentication authentication) {
