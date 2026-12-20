@@ -8,14 +8,14 @@ import {
   getAdminReportById,
   getAdminReports,
   reviewAdminReport,
-} from '../services/reportService';
+} from '../services/ReportService';
 
 import type {
   DataReportDetail,
   DataReportSummary,
   ReportStatus,
   ReportTargetField,
-} from '../types/report';
+} from '../types/reports';
 
 type StatusFilter = ReportStatus | 'ALL';
 

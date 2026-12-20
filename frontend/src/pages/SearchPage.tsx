@@ -1,7 +1,11 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 
 import SearchResults from '../components/search/SearchResults';
+import FacilityBooking from '../components/search/FacilityBooking';
+import { getFacilities } from '../services/facilityService';
+import type { FacilitySummary } from '../types/facility';
 import {
+  createLocalDateTime,
   validateSearchForm,
   toLocalDateInputValue,
 } from './searchValidation';
@@ -12,10 +16,7 @@ import type {
   SportCode,
 } from './searchValidation';
 
-import type {
-  SearchResultViewModel,
-  SearchResultsState,
-} from '../types/search';
+import type { SearchResultsState } from '../types/search';
 
 import './SearchPage.css';
 
@@ -28,12 +29,11 @@ function SearchPage() {
   });
 
   const [errors, setErrors] = useState<SearchFormErrors>({});
-  const [statusMessage, setStatusMessage] = useState<string | null>(null);
-
-  // Засега показваме началното състояние.
-  // Реалните резултати ще се управляват от Search API.
-  const resultsState: SearchResultsState = 'idle';
-  const results: SearchResultViewModel[] = [];
+  const [resultsState, setResultsState] = useState<SearchResultsState>('idle');
+  const [results, setResults] = useState<FacilitySummary[]>([]);
+  const [selectedFacility, setSelectedFacility] = useState<FacilitySummary | null>(null);
+  const [period, setPeriod] = useState<{ startAt: Date; endAt: Date } | null>(null);
+  const searchVersion = useRef(0);
 
   const currentDate = new Date();
 
@@ -77,13 +77,20 @@ function SearchPage() {
       return updatedErrors;
     });
 
-    setStatusMessage(null);
+    clearResults();
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  function clearResults() {
+    searchVersion.current += 1;
+    setResultsState('idle');
+    setResults([]);
+    setSelectedFacility(null);
+    setPeriod(null);
+  }
 
-    setStatusMessage(null);
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    clearResults();
 
     const validationErrors = validateSearchForm(values);
 
@@ -93,9 +100,20 @@ function SearchPage() {
       return;
     }
 
-    setStatusMessage(
-      'Критериите са валидни. Свързването с реалния Search API предстои след уточняване на backend договора.',
-    );
+    const version = searchVersion.current;
+    const startAt = createLocalDateTime(values.date, values.startTime);
+    const endAt = new Date(startAt.getTime() + Number(values.durationMinutes) * 60_000);
+    setResultsState('loading');
+
+    try {
+      const facilities = await getFacilities({ sport: values.sport });
+      if (version !== searchVersion.current) return;
+      setResults(facilities);
+      setPeriod({ startAt, endAt });
+      setResultsState(facilities.length ? 'success' : 'empty');
+    } catch {
+      if (version === searchVersion.current) setResultsState('error');
+    }
   }
 
   function handleReset() {
@@ -107,7 +125,7 @@ function SearchPage() {
     });
 
     setErrors({});
-    setStatusMessage(null);
+    clearResults();
   }
 
   return (
@@ -292,12 +310,6 @@ function SearchPage() {
               )}
             </div>
 
-            {statusMessage && (
-              <p className="search-form-message" role="status">
-                {statusMessage}
-              </p>
-            )}
-
             <div className="search-form-actions">
               <button
                 type="submit"
@@ -322,15 +334,30 @@ function SearchPage() {
           <div className="search-card-heading">
             <h2>Подходящи спортни обекти</h2>
             <p>
-              Резултатите ще бъдат подредени според препоръките
-              и наличността.
+              Избери обект, за да видиш информацията му. Наличността се проверява при резервация.
             </p>
           </div>
 
-          <SearchResults
-            state={resultsState}
-            results={results}
-          />
+          {period && results.length > 0 ? (
+            <div className="search-results-list">
+              {results.map((facility) => (
+                <button
+                  type="button"
+                  className="search-result-action"
+                  aria-pressed={selectedFacility?.id === facility.id}
+                  key={facility.id}
+                  onClick={() => setSelectedFacility(facility)}
+                >
+                  {facility.name}
+                </button>
+              ))}
+              {selectedFacility && (
+                <FacilityBooking key={selectedFacility.id} facility={selectedFacility} {...period} />
+              )}
+            </div>
+          ) : (
+            <SearchResults state={resultsState} results={[]} />
+          )}
         </section>
       </div>
     </section>

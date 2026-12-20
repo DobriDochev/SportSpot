@@ -23,7 +23,7 @@ export function toLocalDateInputValue(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-function createLocalDateTime(
+export function createLocalDateTime(
   dateValue: string,
   timeValue: string,
 ): Date {

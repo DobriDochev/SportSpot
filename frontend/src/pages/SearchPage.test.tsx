@@ -4,6 +4,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 
 import {
@@ -16,6 +17,16 @@ import {
 import userEvent from '@testing-library/user-event';
 
 import SearchPage from './SearchPage';
+import { apiRequest } from '../services/api/client';
+
+vi.mock('../services/api/client', () => ({
+  apiRequest: vi.fn(),
+  ApiError: class extends Error {},
+}));
+
+vi.mock('../services/authSession', () => ({
+  getAuthSession: () => ({ account: { role: 'PLAYER' } }),
+}));
 
 afterEach(() => {
   cleanup();
@@ -114,8 +125,17 @@ describe('SearchPage', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows an informational message for valid search criteria', async () => {
+  it('submits a booking for the selected search result and period', async () => {
     const user = userEvent.setup();
+    const date = getTomorrowDateValue();
+    vi.mocked(apiRequest).mockResolvedValueOnce([{
+      id: 'court-1',
+      name: 'Тестов корт',
+      address: 'София',
+      indoor: true,
+      managementType: 'MANAGED',
+      sports: [{ name: 'Тенис на маса' }],
+    }]).mockResolvedValueOnce({ status: 'PENDING' });
 
     render(<SearchPage />);
 
@@ -125,7 +145,7 @@ describe('SearchPage', () => {
     );
 
     fireEvent.change(screen.getByLabelText(/Дата/), {
-      target: { value: getTomorrowDateValue() },
+      target: { value: date },
     });
 
     fireEvent.change(screen.getByLabelText(/Начален час/), {
@@ -142,11 +162,18 @@ describe('SearchPage', () => {
       }),
     );
 
-    expect(
-      screen.getByText(
-        /Критериите са валидни/,
-      ),
-    ).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Тестов корт' }));
+    await user.click(screen.getByRole('button', { name: 'Резервирай' }));
+
+    expect(apiRequest).toHaveBeenCalledWith('facilities?sport=TABLE_TENNIS');
+    expect(apiRequest).toHaveBeenCalledWith('facilities/court-1/bookings', {
+      method: 'POST',
+      body: JSON.stringify({
+        startAt: new Date(`${date}T18:00`).toISOString(),
+        endAt: new Date(`${date}T19:00`).toISOString(),
+      }),
+    });
+    expect(await screen.findByText(/чака потвърждение/)).toBeInTheDocument();
   });
 
   it('resets all form values and validation errors', async () => {
