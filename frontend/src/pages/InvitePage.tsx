@@ -1,4 +1,3 @@
-﻿
 import { useEffect, useState } from 'react';
 import { useParams } from 'react-router';
 
@@ -64,6 +63,20 @@ function formatDuration(startAt: string, endAt: string): string {
   return `${hours} ч. ${minutes} мин.`;
 }
 
+function getEventStatusLabel(status: string, active: boolean): string {
+  switch (status.toUpperCase()) {
+    case 'ACTIVE':
+      return active ? 'Активно събитие' : 'Неактивно събитие';
+    case 'EXPIRED':
+      return 'Изтекло събитие';
+    case 'CANCELLED':
+    case 'CANCELED':
+      return 'Отменено събитие';
+    default:
+      return status ? `Статус: ${status}` : 'Неизвестен статус';
+  }
+}
+
 function InvitePage() {
   const { token } = useParams<{ token: string }>();
 
@@ -103,27 +116,28 @@ function InvitePage() {
           return;
         }
 
-        const weatherStatus =
-          !response.weather.available ||
-          response.weather.isRaining === null
+        const weatherStatus: CommunityEventInviteViewModel['weatherStatus'] =
+          !response.weather.available || response.weather.status === 'NEUTRAL'
             ? 'unknown'
-            : response.weather.isRaining
-              ? 'unfavorable'
-              : 'favorable';
+            : response.weather.status === 'GREEN'
+              ? 'favorable'
+              : response.weather.status === 'RED'
+                ? 'unfavorable'
+                : 'unknown';
 
         const weatherStatusLabel =
           weatherStatus === 'favorable'
             ? 'Подходящи условия'
             : weatherStatus === 'unfavorable'
-              ? 'Очаква се дъжд'
+              ? 'Неблагоприятни условия'
               : 'Няма налична прогноза';
 
         const viewModel: CommunityEventInviteViewModel = {
           sportName: response.sportName,
           facilityName: response.facilityName,
           facilityAddress: response.facilityAddress ?? '',
-          latitude: null,
-          longitude: null,
+          latitude: response.latitude,
+          longitude: response.longitude,
           dateLabel: formatDate(response.startAt),
           timeLabel: formatTime(response.startAt),
           durationLabel: formatDuration(
@@ -132,9 +146,13 @@ function InvitePage() {
           ),
           weatherStatus,
           weatherStatusLabel,
-          weatherScore: null,
+          weatherScore: response.weather.scorePercent,
           weatherReason: response.weather.summary,
-          eventStatusLabel: 'Активно събитие',
+          weatherRiskFactors: response.weather.riskFactors,
+          eventStatusLabel: getEventStatusLabel(
+            response.eventStatus,
+            response.active,
+          ),
         };
 
         setEvent(viewModel);

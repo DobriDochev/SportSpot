@@ -384,3 +384,27 @@
     font-size: 22px;
   }
 }
+
+.community-invite-weather-risks {
+  padding: 12px 14px;
+  border: 1px solid #f0caca;
+  border-radius: 7px;
+  background: #fff7f7;
+  color: #8f3030;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.community-invite-weather-risks strong {
+  display: block;
+  margin-bottom: 6px;
+}
+
+.community-invite-weather-risks ul {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.community-invite-weather-risks li + li {
+  margin-top: 4px;
+}

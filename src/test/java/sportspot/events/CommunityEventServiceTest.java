@@ -15,13 +15,20 @@ import sportspot.catalog.entity.Facility;
 import sportspot.catalog.entity.Sport;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.catalog.repository.SportRepository;
-import sportspot.weather.model.WeatherData;
+import sportspot.weather.model.IntervalWeatherScore;
+import sportspot.weather.model.SportType;
+import sportspot.weather.model.SuitabilityStatus;
+import sportspot.weather.model.WeatherHour;
+import sportspot.weather.model.WeatherIntervalResult;
+import sportspot.weather.model.WeatherStatus;
+import sportspot.weather.service.WeatherScoringService;
 import sportspot.weather.service.WeatherService;
 
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -47,6 +54,9 @@ class CommunityEventServiceTest {
     @Mock
     private WeatherService weatherService;
 
+    @Mock
+    private WeatherScoringService weatherScoringService;
+
     private Clock clock;
     private CommunityEventService service;
 
@@ -65,6 +75,7 @@ class CommunityEventServiceTest {
                 facilityRepository,
                 sportRepository,
                 weatherService,
+                weatherScoringService,
                 clock
         );
 
@@ -79,6 +90,8 @@ class CommunityEventServiceTest {
         ReflectionTestUtils.setField(publicOutdoorFacility, "indoor", false);
         ReflectionTestUtils.setField(publicOutdoorFacility, "managementType", "PUBLIC");
         ReflectionTestUtils.setField(publicOutdoorFacility, "active", true);
+        ReflectionTestUtils.setField(publicOutdoorFacility, "latitude", 42.6977);
+        ReflectionTestUtils.setField(publicOutdoorFacility, "longitude", 23.3219);
 
         footballSport = Sport.builder()
                 .id(sportId)
@@ -166,36 +179,84 @@ class CommunityEventServiceTest {
     }
 
     @Test
-    void getPublicEventByToken_returnsEventAndWeatherWithoutPersonalDataOrHash() {
+    void getPublicEventByToken_returnsCoordinatesAndWeatherForEventInterval() {
         String rawToken = "sample-invite-token-123";
         String hash = CommunityEventService.sha256Hex(rawToken);
+
+        Instant startAt = Instant.parse("2026-06-15T12:00:00Z");
+        Instant endAt = Instant.parse("2026-06-15T14:00:00Z");
+
         CommunityEvent event = CommunityEvent.create(
                 facilityId,
                 sportId,
                 organizerId,
                 "Неделен турнир",
-                Instant.parse("2026-06-15T12:00:00Z"),
-                Instant.parse("2026-06-15T14:00:00Z"),
+                startAt,
+                endAt,
                 hash,
                 null,
                 Instant.parse("2026-06-15T10:00:00Z")
         );
 
+        WeatherIntervalResult forecast = new WeatherIntervalResult(
+                WeatherStatus.AVAILABLE,
+                true,
+                false,
+                "Hourly forecast available",
+                List.of(new WeatherHour(startAt, 24.5, 2.0, 3.0, 0.0))
+        );
+
+        IntervalWeatherScore score = new IntervalWeatherScore(
+                SportType.MINI_FOOTBALL,
+                SuitabilityStatus.GREEN,
+                82.5,
+                false,
+                List.of(),
+                List.of(),
+                "Подходящи метеорологични условия.",
+                List.of()
+        );
+
         when(eventRepository.findByInviteTokenHash(hash)).thenReturn(Optional.of(event));
         when(facilityRepository.findById(facilityId)).thenReturn(Optional.of(publicOutdoorFacility));
         when(sportRepository.findById(sportId)).thenReturn(Optional.of(footballSport));
-        when(weatherService.getWeatherData("София")).thenReturn(new WeatherData(24.5, 11.0, false));
+
+        when(weatherService.getHourlyForecastWithFallback(
+                42.6977,
+                23.3219,
+                startAt,
+                endAt
+        )).thenReturn(forecast);
+
+        when(weatherScoringService.evaluateInterval(SportType.MINI_FOOTBALL, forecast))
+                .thenReturn(score);
 
         PublicCommunityEventResponse publicResponse = service.getPublicEventByToken(rawToken);
 
         assertThat(publicResponse.title()).isEqualTo("Неделен турнир");
         assertThat(publicResponse.sportName()).isEqualTo("Футбол");
         assertThat(publicResponse.facilityName()).isEqualTo("Южен парк игрище");
-        assertThat(publicResponse.weather().available()).isTrue();
-        assertThat(publicResponse.weather().temperature()).isEqualTo(24.5);
-        assertThat(publicResponse.weather().isRaining()).isFalse();
-    }
+        assertThat(publicResponse.latitude()).isEqualTo(42.6977);
+        assertThat(publicResponse.longitude()).isEqualTo(23.3219);
+        assertThat(publicResponse.startAt()).isEqualTo(startAt);
+        assertThat(publicResponse.endAt()).isEqualTo(endAt);
 
+        assertThat(publicResponse.weather().available()).isTrue();
+        assertThat(publicResponse.weather().status()).isEqualTo("GREEN");
+        assertThat(publicResponse.weather().scorePercent()).isEqualTo(82.5);
+        assertThat(publicResponse.weather().riskFactors()).isEmpty();
+        assertThat(publicResponse.weather().summary())
+                .isEqualTo("Подходящи метеорологични условия.");
+        assertThat(publicResponse.weather().isRaining()).isFalse();
+
+        verify(weatherService).getHourlyForecastWithFallback(
+                42.6977,
+                23.3219,
+                startAt,
+                endAt
+        );
+        verify(weatherScoringService).evaluateInterval(SportType.MINI_FOOTBALL, forecast);
+    }
     @Test
     void getPublicEventByToken_marksExpiredEventInactiveAndReturnsNotFound() {
         String rawToken = "expired-token";
