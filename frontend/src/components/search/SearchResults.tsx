@@ -1,6 +1,7 @@
 import type {
   SearchResultViewModel,
   SearchResultsState,
+  SearchWeatherSummaryViewModel,
 } from '../../types/search';
 
 import './SearchResults.css';
@@ -8,17 +9,34 @@ import './SearchResults.css';
 interface SearchResultsProps {
   state: SearchResultsState;
   results: SearchResultViewModel[];
+  weatherSummary?: SearchWeatherSummaryViewModel | null;
   errorMessage?: string | null;
   onRetry?: () => void;
   onSelectResult?: (facilityId: string) => void;
+  onSelectAlternative?: (facilityId: string) => void;
+}
+
+function getWeatherStatusLabel(
+  status: SearchWeatherSummaryViewModel['status'],
+): string {
+  switch (status) {
+    case 'favorable':
+      return 'Подходящи условия';
+    case 'unfavorable':
+      return 'Неподходящи условия';
+    case 'unknown':
+      return 'Няма достатъчно данни';
+  }
 }
 
 function SearchResults({
   state,
   results,
+  weatherSummary = null,
   errorMessage,
   onRetry,
   onSelectResult,
+  onSelectAlternative,
 }: SearchResultsProps) {
   if (state === 'idle') {
     return (
@@ -105,6 +123,86 @@ function SearchResults({
 
   return (
     <div className="search-results-list">
+      {weatherSummary && (
+        <section
+          className={`search-weather-summary search-weather-summary--${weatherSummary.status}`}
+          aria-label="Обобщена метеорологична оценка"
+        >
+          <div className="search-weather-summary-header">
+            <div>
+              <span className="search-weather-summary-eyebrow">
+                МЕТЕОРОЛОГИЧНА ОЦЕНКА
+              </span>
+
+              <h3>Условия за избрания период</h3>
+            </div>
+
+            <span
+              className={`search-weather-badge search-weather-badge--${weatherSummary.status}`}
+            >
+              {getWeatherStatusLabel(weatherSummary.status)}
+            </span>
+          </div>
+
+          <div className="search-weather-summary-score">
+            <span>Най-ниска оценка за откритите обекти</span>
+
+            <strong>
+              {weatherSummary.score !== null
+                ? `${weatherSummary.score}%`
+                : 'Няма данни'}
+            </strong>
+          </div>
+
+          {weatherSummary.notice && (
+            <p className="search-weather-summary-notice">
+              {weatherSummary.notice}
+            </p>
+          )}
+
+          {weatherSummary.indoorAlternativesRecommended && (
+            <div className="search-alternatives">
+              <h4>Препоръчани закрити алтернативи</h4>
+
+              {weatherSummary.indoorAlternatives.length > 0 ? (
+                weatherSummary.indoorAlternatives.map((alternative) => (
+                  <div
+                    className="search-alternative-item"
+                    key={alternative.facilityId}
+                  >
+                    <div>
+                      <strong>{alternative.name}</strong>
+                      <span>
+                        {alternative.address || 'Адресът не е посочен'}
+                      </span>
+                    </div>
+
+                    <span>{alternative.availabilityLabel}</span>
+
+                    {onSelectAlternative && (
+                      <button
+                        type="button"
+                        className="search-result-action"
+                        onClick={() =>
+                          onSelectAlternative(alternative.facilityId)
+                        }
+                      >
+                        Избери
+                      </button>
+                    )}
+                  </div>
+                ))
+              ) : (
+                <p>
+                  Няма намерени закрити алтернативи за избрания
+                  спорт и период.
+                </p>
+              )}
+            </div>
+          )}
+        </section>
+      )}
+
       <div className="search-results-count">
         Намерени обекти: <strong>{results.length}</strong>
       </div>
@@ -141,7 +239,9 @@ function SearchResults({
             </div>
 
             <div>
-              <span className="search-result-label">Метеорологична оценка</span>
+              <span className="search-result-label">
+                Метеорологична оценка
+              </span>
               <strong>
                 {result.weatherScore !== null
                   ? `${result.weatherScore}%`
@@ -153,26 +253,6 @@ function SearchResults({
           {result.weatherReason && (
             <div className="search-weather-reason">
               <strong>Причина:</strong> {result.weatherReason}
-            </div>
-          )}
-
-          {result.indoorAlternatives.length > 0 && (
-            <div className="search-alternatives">
-              <h4>Предложени закрити алтернативи</h4>
-
-              {result.indoorAlternatives.map((alternative) => (
-                <div
-                  className="search-alternative-item"
-                  key={alternative.facilityId}
-                >
-                  <div>
-                    <strong>{alternative.name}</strong>
-                    <span>{alternative.address}</span>
-                  </div>
-
-                  <span>{alternative.availabilityLabel}</span>
-                </div>
-              ))}
             </div>
           )}
 
