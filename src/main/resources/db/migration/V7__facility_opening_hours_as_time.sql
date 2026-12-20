@@ -6,7 +6,6 @@ CREATE TABLE facility_opening_hours (
     opens_at TIME,
     closes_at TIME,
     PRIMARY KEY (facility_id, day_of_week),
-    -- closes_at = 00:00 means midnight at the end of the day.
     CONSTRAINT chk_facility_opening_hours_interval CHECK (
         (closed AND opens_at IS NULL AND closes_at IS NULL)
         OR (NOT closed AND opens_at IS NOT NULL AND closes_at IS NOT NULL
@@ -14,8 +13,6 @@ CREATE TABLE facility_opening_hours (
     )
 );
 
--- Accepts "08:00-22:00" for the whole week, or "MONDAY: 08:00-22:00; SUNDAY: CLOSED".
--- Facilities with any other text are left without opening hours.
 DO $$
 DECLARE
     item RECORD;
