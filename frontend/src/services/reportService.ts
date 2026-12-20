@@ -1,11 +1,29 @@
 import { apiRequest } from './api/client';
 
 import type {
+  CreateReportRequest,
   DataReportDetail,
   DataReportSummary,
   ReportStatus,
   ReviewReportRequest,
+  UpdateReportedFacilityRequest,
 } from '../types/reports';
+
+/**
+ * Submits a player's report about a public facility for admin review.
+ */
+export async function createReport(
+  facilityId: string,
+  request: CreateReportRequest,
+): Promise<DataReportDetail> {
+  return apiRequest<DataReportDetail>(
+    `facilities/${encodeURIComponent(facilityId)}/reports`,
+    {
+      method: 'POST',
+      body: JSON.stringify(request),
+    },
+  );
+}
 
 /**
  * Retrieves all data reports for administrators.
@@ -29,6 +47,23 @@ export async function getAdminReportById(
 ): Promise<DataReportDetail> {
   return apiRequest<DataReportDetail>(
     `admin/reports/${encodeURIComponent(id)}`,
+  );
+}
+
+/**
+ * Changes the opening hours and/or maintenance status of the reported facility.
+ * Omitted fields keep their current value.
+ */
+export async function updateReportedFacility(
+  reportId: string,
+  request: UpdateReportedFacilityRequest,
+): Promise<DataReportDetail> {
+  return apiRequest<DataReportDetail>(
+    `admin/reports/${encodeURIComponent(reportId)}/facility`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify(request),
+    },
   );
 }
 

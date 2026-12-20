@@ -2,6 +2,7 @@ package sportspot.reports.mapper;
 
 import org.springframework.stereotype.Component;
 import sportspot.catalog.entity.Facility;
+import sportspot.catalog.entity.OpeningHours;
 import sportspot.identity.model.AppUser;
 import sportspot.reports.dto.DataReportDetailDto;
 import sportspot.reports.dto.DataReportSummaryDto;
@@ -41,6 +42,7 @@ public class DataReportMapper {
                 facility.getManagementType(),
                 facility.getMaintenanceStatus(),
                 facility.getOpeningHours(),
+                OpeningHours.formatDays(facility.getOpeningHoursByDay()),
                 reporter.getId(),
                 reporter.getDisplayName(),
                 report.getCategory(),

@@ -80,6 +80,16 @@ function Header() {
             >
               Събития
             </NavLink>
+
+            {account?.role === 'PLAYER' && (
+              <NavLink
+                to="/complaints"
+                className={({ isActive }) => (isActive ? 'active' : undefined)}
+                onClick={closeMenu}
+              >
+                Подай сигнал
+              </NavLink>
+            )}
           </nav>
 
           <div className="header-actions">

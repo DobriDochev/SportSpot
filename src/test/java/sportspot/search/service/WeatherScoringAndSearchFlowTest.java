@@ -9,6 +9,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.cache.CacheManager;
 import sportspot.booking.CalendarEntryRepository;
 import sportspot.catalog.entity.Facility;
+import sportspot.catalog.entity.OpeningHours;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.catalog.repository.SportRepository;
 import sportspot.search.dto.FacilityAvailabilityStatus;
@@ -234,7 +235,7 @@ class WeatherScoringAndSearchFlowTest {
                 .indoor(indoor)
                 .managementType(managementType)
                 .maintenanceStatus("ACTIVE")
-                .openingHours("08:00-22:00")
+                .openingHoursByDay(OpeningHours.parse("08:00-22:00"))
                 .active(true)
                 .build();
     }

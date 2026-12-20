@@ -152,7 +152,7 @@ public class DataSeeder implements CommandLineRunner {
                         .latitude(42.6687)
                         .longitude(23.3478)
                         .indoor(true)
-                        .managementType("PUBLIC")
+                        .managementType("MANAGED")
                         .surface("Wood")
                         .sports(new HashSet<>(List.of(tableTennis)))
                         .build(),
@@ -172,7 +172,7 @@ public class DataSeeder implements CommandLineRunner {
                         .latitude(42.694295)
                         .longitude(23.304682)
                         .indoor(true)
-                        .managementType("PUBLIC")
+                        .managementType("MANAGED")
                         .surface("Artificial turf")
                         .sports(new HashSet<>(List.of(miniFootball)))
                         .build(),
@@ -192,7 +192,7 @@ public class DataSeeder implements CommandLineRunner {
                         .latitude(42.6879)
                         .longitude(23.3176)
                         .indoor(true)
-                        .managementType("PUBLIC")
+                        .managementType("MANAGED")
                         .surface("Wood")
                         .sports(new HashSet<>(List.of(basketball)))
                         .build()

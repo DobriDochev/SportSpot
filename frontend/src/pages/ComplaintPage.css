@@ -1,0 +1,39 @@
+.complaint-form select,
+.complaint-form textarea {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  border: 1px solid #dce5df;
+  border-radius: 8px;
+  outline: none;
+  background: #fcfdfc;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.complaint-form textarea {
+  resize: vertical;
+}
+
+.complaint-form select:focus,
+.complaint-form textarea:focus {
+  border-color: #43856b;
+  box-shadow: 0 0 0 3px rgba(67, 133, 107, 0.12);
+}
+
+.complaint-form select[aria-invalid='true'],
+.complaint-form textarea[aria-invalid='true'] {
+  border-color: #c94b4b;
+}
+
+.complaint-count {
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.complaint-message--error {
+  border-color: #efcaca;
+  background: #fdf1f1;
+  color: #b83232;
+}

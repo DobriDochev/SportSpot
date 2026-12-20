@@ -8,6 +8,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import sportspot.booking.CalendarEntry;
 import sportspot.booking.CalendarEntryRepository;
 import sportspot.catalog.entity.Facility;
+import sportspot.catalog.entity.OpeningHours;
 import sportspot.catalog.entity.Sport;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.catalog.repository.SportRepository;
@@ -342,7 +343,7 @@ class SearchServiceTest {
                 .indoor(indoor)
                 .managementType(managementType)
                 .maintenanceStatus(maintenanceStatus)
-                .openingHours(openingHours)
+                .openingHoursByDay(OpeningHours.parse(openingHours))
                 .active(true)
                 .build();
     }

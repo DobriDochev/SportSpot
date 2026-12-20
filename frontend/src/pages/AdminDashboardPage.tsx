@@ -3,13 +3,23 @@ import type { FormEvent } from 'react';
 
 import './AdminDashboardPage.css';
 
+import OpeningHoursEditor from '../components/admin/OpeningHoursEditor';
 import { ApiError } from '../services/api/client';
+import {
+  DAYS,
+  formatOpeningHours,
+  toOpeningHoursByDay,
+  toWeekHours,
+  validateWeekHours,
+} from '../services/openingHours';
 import {
   getAdminReportById,
   getAdminReports,
   reviewAdminReport,
+  updateReportedFacility,
 } from '../services/reportService';
 
+import type { WeekHours } from '../services/openingHours';
 import type {
   DataReportDetail,
   DataReportSummary,
@@ -40,6 +50,11 @@ const STATUS_LABELS: Record<ReportStatus, string> = {
 const TARGET_FIELD_LABELS: Record<ReportTargetField, string> = {
   MAINTENANCE_STATUS: 'Състояние на поддръжка',
   OPENING_HOURS: 'Работно време',
+};
+
+const MAINTENANCE_STATUS_LABELS: Record<string, string> = {
+  ACTIVE: 'Активен',
+  UNDER_MAINTENANCE: 'В ремонт',
 };
 
 const MAX_REJECTION_REASON_LENGTH = 1000;
@@ -107,10 +122,127 @@ function getCurrentFieldValue(report: DataReportDetail): string | null {
   }
 
   if (report.targetField === 'OPENING_HOURS') {
-    return report.currentOpeningHours;
+    return (
+      report.currentOpeningHours &&
+      formatOpeningHours(report.currentOpeningHours)
+    );
   }
 
   return null;
+}
+
+interface FacilityUpdateFormProps {
+  report: DataReportDetail;
+  onUpdated: (report: DataReportDetail) => void;
+}
+
+function FacilityUpdateForm({ report, onUpdated }: FacilityUpdateFormProps) {
+  const [editedWeek, setEditedWeek] = useState<WeekHours | null>(null);
+  const [editedStatus, setEditedStatus] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const [message, setMessage] = useState<FeedbackMessage | null>(null);
+
+  const currentWeek = toWeekHours(report.currentOpeningHoursByDay);
+  const currentStatus = report.currentMaintenanceStatus ?? '';
+  const week = editedWeek ?? currentWeek;
+  const openingHoursByDay = toOpeningHoursByDay(week);
+  const currentHoursByDay = toOpeningHoursByDay(currentWeek);
+  const status = editedStatus ?? currentStatus;
+  const hoursChanged = DAYS.some(
+    ({ value }) => openingHoursByDay[value] !== currentHoursByDay[value],
+  );
+  const statusChanged = status !== currentStatus;
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    const hoursError = hoursChanged ? validateWeekHours(week) : null;
+
+    if (hoursError) {
+      setMessage({ type: 'error', text: hoursError });
+      return;
+    }
+
+    setIsSaving(true);
+    setMessage(null);
+
+    try {
+      const updated = await updateReportedFacility(report.id, {
+        ...(hoursChanged && { openingHoursByDay }),
+        ...(statusChanged && { maintenanceStatus: status }),
+      });
+      onUpdated(updated);
+      setEditedWeek(null);
+      setEditedStatus(null);
+      setMessage({ type: 'success', text: 'Данните за обекта са обновени.' });
+    } catch (error) {
+      setMessage({
+        type: 'error',
+        text: getErrorMessage(
+          error,
+          'Данните за обекта не можаха да бъдат обновени.',
+        ),
+      });
+    } finally {
+      setIsSaving(false);
+    }
+  }
+
+  return (
+    <form className="admin-facility-form" onSubmit={handleSubmit} noValidate>
+      <h3>Промяна на данните за обекта</h3>
+
+      <OpeningHoursEditor
+        value={week}
+        disabled={isSaving}
+        onChange={(value) => {
+          setEditedWeek(value);
+          setMessage(null);
+        }}
+      />
+
+      <div className="form-field">
+        <label htmlFor="facility-maintenance-status">
+          Състояние на поддръжка
+        </label>
+        <select
+          id="facility-maintenance-status"
+          value={status}
+          disabled={isSaving}
+          onChange={(event) => {
+            setEditedStatus(event.target.value);
+            setMessage(null);
+          }}
+        >
+          {!(currentStatus in MAINTENANCE_STATUS_LABELS) && (
+            <option value={currentStatus}>{currentStatus || '—'}</option>
+          )}
+          {Object.entries(MAINTENANCE_STATUS_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {message && (
+        <p
+          className={`admin-feedback admin-feedback--${message.type}`}
+          role={message.type === 'error' ? 'alert' : 'status'}
+        >
+          {message.text}
+        </p>
+      )}
+
+      <button
+        type="submit"
+        className="admin-secondary-button"
+        disabled={isSaving || (!hoursChanged && !statusChanged)}
+      >
+        {isSaving ? 'Запазване…' : 'Запази промените'}
+      </button>
+    </form>
+  );
 }
 
 function AdminDashboardPage() {
@@ -501,6 +633,16 @@ function AdminDashboardPage() {
             При одобрение предложената стойност ще бъде приложена към обекта.
           </p>
         )}
+
+        <FacilityUpdateForm
+          key={report.id}
+          report={report}
+          onUpdated={(updated) =>
+            setSelectedReport((current) =>
+              current?.id === updated.id ? updated : current,
+            )
+          }
+        />
 
         {renderReviewActions(report)}
       </article>

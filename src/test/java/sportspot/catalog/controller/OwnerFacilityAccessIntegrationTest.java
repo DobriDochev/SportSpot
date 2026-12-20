@@ -67,9 +67,14 @@ class OwnerFacilityAccessIntegrationTest {
                 .andExpect(jsonPath("$.id").value(assignedFacilityId.toString()))
                 .andExpect(jsonPath("$.openingHours").value("MONDAY: 09:00-17:00"));
 
-        String openingHoursQuery = "SELECT opening_hours FROM facility WHERE id = ?";
-        assertEquals("MONDAY: 09:00-17:00", jdbc.queryForObject(openingHoursQuery, String.class, assignedFacilityId));
-        assertEquals("08:00-18:00", jdbc.queryForObject(openingHoursQuery, String.class, otherFacilityId));
+        String openingHoursQuery = """
+                SELECT day_of_week || ' ' || opens_at || '-' || closes_at
+                FROM facility_opening_hours WHERE facility_id = ?
+                """;
+        assertEquals("MONDAY 09:00:00-17:00:00",
+                jdbc.queryForObject(openingHoursQuery, String.class, assignedFacilityId));
+        assertEquals("FRIDAY 08:00:00-18:00:00",
+                jdbc.queryForObject(openingHoursQuery, String.class, otherFacilityId));
     }
 
     private void insertOwner(UUID id) {
@@ -81,8 +86,12 @@ class OwnerFacilityAccessIntegrationTest {
 
     private void insertFacility(UUID id, UUID assignedOwnerId) {
         jdbc.update("""
-                INSERT INTO facility (id, name, latitude, longitude, indoor, management_type, owner_id, opening_hours)
-                VALUES (?, 'Test facility', 42.6977, 23.3219, true, 'MANAGED', ?, '08:00-18:00')
+                INSERT INTO facility (id, name, latitude, longitude, indoor, management_type, owner_id)
+                VALUES (?, 'Test facility', 42.6977, 23.3219, true, 'MANAGED', ?)
                 """, id, assignedOwnerId);
+        jdbc.update("""
+                INSERT INTO facility_opening_hours (facility_id, day_of_week, closed, opens_at, closes_at)
+                VALUES (?, 'FRIDAY', FALSE, '08:00', '18:00')
+                """, id);
     }
 }
