@@ -1,3 +1,5 @@
+import type { OpeningHoursByDay } from './facility';
+
 export type ReportStatus = 'OPEN' | 'APPROVED' | 'REJECTED';
 
 export type ReportTargetField = 'MAINTENANCE_STATUS' | 'OPENING_HOURS';
@@ -25,6 +27,7 @@ export interface DataReportDetail {
   facilityManagementType: string | null;
   currentMaintenanceStatus: string | null;
   currentOpeningHours: string | null;
+  currentOpeningHoursByDay: OpeningHoursByDay;
   reporterId: string;
   reporterDisplayName: string;
   category: string;
@@ -37,6 +40,16 @@ export interface DataReportDetail {
   reviewedByDisplayName: string | null;
   reviewedAt: string | null;
   createdAt: string;
+}
+
+export interface CreateReportRequest {
+  category: string;
+  description: string;
+}
+
+export interface UpdateReportedFacilityRequest {
+  openingHoursByDay?: OpeningHoursByDay;
+  maintenanceStatus?: string;
 }
 
 export interface ReviewReportRequest {

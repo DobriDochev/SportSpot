@@ -29,7 +29,7 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 
 class OpenMeteoClientTest {
 
-    private static final Instant FIXED_NOW = Instant.parse("2026-11-22T00:00:00Z");
+    private static final Instant FIXED_NOW = Instant.parse("2026-06-07T00:00:00Z");
 
     private MockRestServiceServer mockServer;
     private OpenMeteoClient client;
@@ -56,7 +56,7 @@ class OpenMeteoClientTest {
                   "utc_offset_seconds": 0,
                   "timezone": "UTC",
                   "hourly": {
-                    "time": ["2026-11-22T10:00", "2026-11-22T11:00"],
+                    "time": ["2026-06-07T10:00", "2026-06-07T11:00"],
                     "temperature_2m": [21.0, null],
                     "wind_speed_10m": [3.2, 5.2],
                     "wind_gusts_10m": [4.8, 7.1],
@@ -85,8 +85,8 @@ class OpenMeteoClientTest {
         assertThat(forecast.requestedLongitude()).isEqualTo(23.3219);
         assertThat(forecast.fetchedAtUtc()).isEqualTo(FIXED_NOW);
         assertThat(forecast.hours()).containsExactly(
-                new WeatherHour(Instant.parse("2026-11-22T10:00:00Z"), 21.0, 3.2, 4.8, 0.0),
-                new WeatherHour(Instant.parse("2026-11-22T11:00:00Z"), null, 5.2, 7.1, 0.4)
+                new WeatherHour(Instant.parse("2026-06-07T10:00:00Z"), 21.0, 3.2, 4.8, 0.0),
+                new WeatherHour(Instant.parse("2026-06-07T11:00:00Z"), null, 5.2, 7.1, 0.4)
         );
     }
 
@@ -131,7 +131,7 @@ class OpenMeteoClientTest {
         String json = """
                 {
                   "hourly": {
-                    "time": ["2026-11-22T10:00", "2026-11-22T11:00"],
+                    "time": ["2026-06-07T10:00", "2026-06-07T11:00"],
                     "temperature_2m": [21.0],
                     "wind_speed_10m": [3.2, 5.2],
                     "wind_gusts_10m": [4.8, 7.1],

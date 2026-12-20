@@ -40,6 +40,7 @@ The local `.env` file must not be committed to Git. Use `.env.example` as the sh
 - `/login` - Login
 - `/register` - Registration
 - `/owner` - Owner dashboard
+- `/complaints` - Complaint form (players only)
 - `/admin` - Admin dashboard
 - `/invite/:token` - Event invitation
 - `*` - Not found

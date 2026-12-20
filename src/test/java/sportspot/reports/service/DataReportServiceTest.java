@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import sportspot.catalog.entity.Facility;
+import sportspot.catalog.entity.OpeningHours;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.common.exception.BusinessRuleException;
 import sportspot.identity.model.AppUser;
@@ -87,7 +88,7 @@ class DataReportServiceTest {
                 .name("Южен парк — Открито баскетболно игрище")
                 .managementType("PUBLIC")
                 .maintenanceStatus("ACTIVE")
-                .openingHours("07:00 - 22:00")
+                .openingHoursByDay(OpeningHours.parse("07:00-22:00"))
                 .active(true)
                 .build();
     }
@@ -126,7 +127,7 @@ class DataReportServiceTest {
     }
 
     @Test
-    void createReport_whenFacilityIsNotPublic_throwsBadRequest() {
+    void createReport_whenFacilityIsManaged_savesReport() {
         Facility managedFacility = Facility.builder()
                 .id(UUID.randomUUID())
                 .name("Частна зала")
@@ -145,14 +146,15 @@ class DataReportServiceTest {
         when(facilityRepository.findActiveByIdWithDetails(managedFacility.getId()))
                 .thenReturn(Optional.of(managedFacility));
 
-        BusinessRuleException ex = assertThrows(
-                BusinessRuleException.class,
-                () -> dataReportService.createReport(managedFacility.getId(), player.getId(), request)
-        );
+        when(dataReportRepository.save(any(DataReport.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        assertEquals("FACILITY_NOT_PUBLIC", ex.getCode());
-        assertEquals(HttpStatus.BAD_REQUEST, ex.getStatus());
-        verify(dataReportRepository, never()).save(any());
+        DataReportDetailDto result =
+                dataReportService.createReport(managedFacility.getId(), player.getId(), request);
+
+        assertEquals(managedFacility.getId(), result.facilityId());
+        assertEquals("MANAGED", result.facilityManagementType());
+        assertEquals(ReportStatus.OPEN, result.status());
+        verify(dataReportRepository).save(any(DataReport.class));
     }
 
     @Test
@@ -243,7 +245,7 @@ class DataReportServiceTest {
 
         assertEquals(ReportStatus.REJECTED, reviewed.status());
         assertEquals("Проверено на място — работното време остава 07:00 - 22:00", reviewed.rejectionReason());
-        assertEquals("07:00 - 22:00", publicFacility.getOpeningHours());
+        assertEquals("07:00-22:00", publicFacility.getOpeningHours());
         verify(facilityRepository, never()).save(any());
     }
 

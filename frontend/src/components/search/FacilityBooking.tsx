@@ -2,15 +2,14 @@ import { useState } from 'react';
 
 import { apiRequest, ApiError } from '../../services/api/client';
 import { getAuthSession } from '../../services/authSession';
-import type { FacilitySummary } from '../../types/facility';
 
 interface FacilityBookingProps {
-  facility: FacilitySummary;
+  facilityId: string;
   startAt: Date;
   endAt: Date;
 }
 
-export default function FacilityBooking({ facility, startAt, endAt }: FacilityBookingProps) {
+export default function FacilityBooking({ facilityId, startAt, endAt }: FacilityBookingProps) {
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
@@ -18,6 +17,7 @@ export default function FacilityBooking({ facility, startAt, endAt }: FacilityBo
   const durationMinutes = (endAt.getTime() - startAt.getTime()) / 60_000;
   const validDuration = durationMinutes >= 60 && durationMinutes % 30 === 0;
   const format = new Intl.DateTimeFormat('bg-BG', {
+    timeZone: 'Europe/Sofia',
     dateStyle: 'medium',
     timeStyle: 'short',
   });
@@ -28,7 +28,7 @@ export default function FacilityBooking({ facility, startAt, endAt }: FacilityBo
     setError('');
 
     try {
-      await apiRequest(`facilities/${encodeURIComponent(facility.id)}/bookings`, {
+      await apiRequest(`facilities/${encodeURIComponent(facilityId)}/bookings`, {
         method: 'POST',
         body: JSON.stringify({ startAt: startAt.toISOString(), endAt: endAt.toISOString() }),
       });

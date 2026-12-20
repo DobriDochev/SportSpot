@@ -1,11 +1,13 @@
+
 import { useRef, useState, type FormEvent } from 'react';
 
 import SearchResults from '../components/search/SearchResults';
 import FacilityBooking from '../components/search/FacilityBooking';
-import { getFacilities } from '../services/facilityService';
-import type { FacilitySummary } from '../types/facility';
+import { ApiError } from '../services/api/client';
+import { searchFacilities } from '../services/searchService';
+import { mapSearchResponse } from '../services/searchMapper';
+
 import {
-  createLocalDateTime,
   validateSearchForm,
   toLocalDateInputValue,
 } from './searchValidation';
@@ -16,7 +18,15 @@ import type {
   SportCode,
 } from './searchValidation';
 
-import type { SearchResultsState } from '../types/search';
+import type {
+  SearchApiRequest,
+} from '../types/searchApi';
+
+import type {
+  SearchResultViewModel,
+  SearchResultsState,
+  SearchWeatherSummaryViewModel,
+} from '../types/search';
 
 import './SearchPage.css';
 
@@ -29,10 +39,18 @@ function SearchPage() {
   });
 
   const [errors, setErrors] = useState<SearchFormErrors>({});
-  const [resultsState, setResultsState] = useState<SearchResultsState>('idle');
-  const [results, setResults] = useState<FacilitySummary[]>([]);
+  const [resultsState, setResultsState] =
+    useState<SearchResultsState>('idle');
+  const [results, setResults] = useState<SearchResultViewModel[]>([]);
   const [period, setPeriod] = useState<{ startAt: Date; endAt: Date } | null>(null);
-  const searchVersion = useRef(0);
+  const [weatherSummary, setWeatherSummary] =
+    useState<SearchWeatherSummaryViewModel | null>(null);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const [lastSearchRequest, setLastSearchRequest] =
+    useState<SearchApiRequest | null>(null);
+
+  const activeSearchId = useRef(0);
 
   const currentDate = new Date();
 
@@ -42,6 +60,49 @@ function SearchPage() {
 
   const minimumDateValue = toLocalDateInputValue(currentDate);
   const maximumDateValue = toLocalDateInputValue(maximumDate);
+
+  async function executeSearch(
+    request: SearchApiRequest,
+  ): Promise<void> {
+    const searchId = ++activeSearchId.current;
+
+    setResultsState('loading');
+    setResults([]);
+    setWeatherSummary(null);
+    setErrorMessage(null);
+
+    try {
+      const response = await searchFacilities(request);
+
+      if (searchId !== activeSearchId.current) {
+        return;
+      }
+
+      const mappedResponse = mapSearchResponse(response);
+
+      setResults(mappedResponse.results);
+      setPeriod({ startAt: new Date(response.startAtUtc), endAt: new Date(response.endAtUtc) });
+      setWeatherSummary(mappedResponse.weatherSummary);
+
+      setResultsState(
+        mappedResponse.results.length > 0 ? 'success' : 'empty',
+      );
+    } catch (error) {
+      if (searchId !== activeSearchId.current) {
+        return;
+      }
+
+      setResultsState('error');
+
+      if (error instanceof ApiError) {
+        setErrorMessage(error.message);
+      } else {
+        setErrorMessage(
+          'Не успяхме да се свържем със сървъра. Провери дали backend работи и опитай отново.',
+        );
+      }
+    }
+  }
 
   function updateField<K extends keyof SearchFormValues>(
     field: K,
@@ -54,14 +115,10 @@ function SearchPage() {
 
     const fieldsToClear: (keyof SearchFormValues)[] = [field];
 
-    // При промяна на датата се променя валидността
-    // както на началния час, така и на продължителността.
     if (field === 'date') {
       fieldsToClear.push('startTime', 'durationMinutes');
     }
 
-    // При промяна на началния час се променя
-    // валидността на целия избран период.
     if (field === 'startTime') {
       fieldsToClear.push('durationMinutes');
     }
@@ -76,45 +133,54 @@ function SearchPage() {
       return updatedErrors;
     });
 
-    clearResults();
-  }
-
-  function clearResults() {
-    searchVersion.current += 1;
+    // Променените критерии правят предишните резултати неактуални.
+    activeSearchId.current += 1;
     setResultsState('idle');
     setResults([]);
-    setPeriod(null);
+    setWeatherSummary(null);
+    setErrorMessage(null);
+    setLastSearchRequest(null);
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(
+    event: FormEvent<HTMLFormElement>,
+  ): Promise<void> {
     event.preventDefault();
-    clearResults();
 
     const validationErrors = validateSearchForm(values);
 
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length > 0) {
-      return;
-    }
+  return;
+}
 
-    const version = searchVersion.current;
-    const startAt = createLocalDateTime(values.date, values.startTime);
-    const endAt = new Date(startAt.getTime() + Number(values.durationMinutes) * 60_000);
-    setResultsState('loading');
+if (!values.sport || !values.date || !values.startTime) {
+  return;
+}
 
-    try {
-      const facilities = await getFacilities({ sport: values.sport });
-      if (version !== searchVersion.current) return;
-      setResults(facilities);
-      setPeriod({ startAt, endAt });
-      setResultsState(facilities.length ? 'success' : 'empty');
-    } catch {
-      if (version === searchVersion.current) setResultsState('error');
+const request: SearchApiRequest = {
+      sport: values.sport,
+      date: values.date,
+      startTime: values.startTime,
+      durationMinutes: Number(values.durationMinutes),
+    };
+
+    setLastSearchRequest(request);
+
+    await executeSearch(request);
+  }
+
+  function handleRetry(): void {
+    if (lastSearchRequest) {
+      void executeSearch(lastSearchRequest);
     }
   }
 
-  function handleReset() {
+  function handleReset(): void {
+    // Не позволяваме на незавършена заявка да обнови изчистената форма.
+    activeSearchId.current += 1;
+
     setValues({
       sport: '',
       date: '',
@@ -123,7 +189,11 @@ function SearchPage() {
     });
 
     setErrors({});
-    clearResults();
+    setResultsState('idle');
+    setResults([]);
+    setWeatherSummary(null);
+    setErrorMessage(null);
+    setLastSearchRequest(null);
   }
 
   return (
@@ -272,7 +342,8 @@ function SearchPage() {
               <input
                 id="search-duration"
                 type="number"
-                min="1"
+                min="30"
+                max="480"
                 step="1"
                 value={values.durationMinutes}
                 onChange={(event) =>
@@ -295,7 +366,7 @@ function SearchPage() {
                 className="search-field-hint"
                 id="search-duration-hint"
               >
-                Въведи цял брой минути.
+                Въведи цяло число между 30 и 480 минути.
               </span>
 
               {errors.durationMinutes && (
@@ -312,8 +383,11 @@ function SearchPage() {
               <button
                 type="submit"
                 className="search-submit-button"
+                disabled={resultsState === 'loading'}
               >
-                Потърси спортен терен
+                {resultsState === 'loading'
+                  ? 'Търсим...'
+                  : 'Потърси спортен терен'}
                 <span aria-hidden="true">→</span>
               </button>
 
@@ -328,38 +402,27 @@ function SearchPage() {
           </form>
         </section>
 
-        <section className="search-results-card">
+        <section
+          className="search-results-card"
+          aria-busy={resultsState === 'loading'}
+        >
           <div className="search-card-heading">
             <h2>Подходящи спортни обекти</h2>
             <p>
-              Наличността на управляваните обекти се проверява при резервация.
+              Резултатите ще бъдат подредени според препоръките
+              и наличността.
             </p>
           </div>
 
           <SearchResults
             state={resultsState}
-            results={results.map((facility) => ({
-              facilityId: facility.id,
-              name: facility.name,
-              address: facility.address,
-              facilityTypeLabel: facility.indoor ? 'Закрит' : 'Открит',
-              managementTypeLabel: facility.managementType === 'MANAGED' ? 'Управляван' : 'Обществен',
-              distanceLabel: null,
-              availabilityLabel: facility.managementType === 'MANAGED'
-                ? 'Проверява се при резервация'
-                : 'Свободен достъп',
-              weatherStatus: 'unknown',
-              weatherStatusLabel: 'Няма прогноза',
-              weatherScore: null,
-              weatherReason: null,
-              indoorAlternatives: [],
-            }))}
-            renderAction={(facilityId) => {
-              const facility = results.find((result) => result.id === facilityId);
-              return period && facility?.managementType === 'MANAGED'
-                ? <FacilityBooking facility={facility} {...period} />
-                : null;
-            }}
+            results={results}
+            weatherSummary={weatherSummary}
+            errorMessage={errorMessage}
+            onRetry={handleRetry}
+            renderAction={(result) => period && result.canBook
+              ? <FacilityBooking facilityId={result.facilityId} {...period} />
+              : null}
           />
         </section>
       </div>

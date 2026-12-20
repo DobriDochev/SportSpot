@@ -4,6 +4,18 @@ export type SportCode =
   | 'MINI_FOOTBALL'
   | 'BASKETBALL';
 
+export type DayOfWeek =
+  | 'MONDAY'
+  | 'TUESDAY'
+  | 'WEDNESDAY'
+  | 'THURSDAY'
+  | 'FRIDAY'
+  | 'SATURDAY'
+  | 'SUNDAY';
+
+/** Values are "HH:mm-HH:mm" or "CLOSED". */
+export type OpeningHoursByDay = Partial<Record<DayOfWeek, string>>;
+
 export interface SportSummary {
   id: string;
   code: SportCode;

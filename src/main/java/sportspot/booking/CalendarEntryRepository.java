@@ -59,4 +59,16 @@ public interface CalendarEntryRepository extends JpaRepository<CalendarEntry, UU
             @Param("facilityIds") List<UUID> facilityIds,
             @Param("now") Instant now
     );
+    @Query("""
+            select e from CalendarEntry e
+            where e.facilityId in :facilityIds
+              and e.startAt < :endAt
+              and e.endAt > :startAt
+            order by e.startAt asc
+            """)
+    List<CalendarEntry> findOverlappingEntriesByFacilityIds(
+            @Param("facilityIds") java.util.Collection<UUID> facilityIds,
+            @Param("startAt") Instant startAt,
+            @Param("endAt") Instant endAt
+    );
 }

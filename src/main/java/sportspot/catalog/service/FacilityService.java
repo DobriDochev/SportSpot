@@ -8,17 +8,14 @@ import sportspot.catalog.dto.FacilityFilterRequest;
 import sportspot.catalog.dto.FacilitySummaryDto;
 import sportspot.catalog.dto.UpdateFacilityProfileRequest;
 import sportspot.catalog.entity.Facility;
+import sportspot.catalog.entity.OpeningHours;
 import sportspot.catalog.mapper.FacilityMapper;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.common.exception.BusinessRuleException;
 import sportspot.common.exception.ResourceNotFoundException;
 
-import java.time.DayOfWeek;
-import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @Transactional(readOnly = true)
@@ -75,7 +72,7 @@ public class FacilityService {
         facility.setDescription(request.description() != null ? request.description().trim() : null);
         facility.setSurface(request.surface().trim());
         facility.setMaintenanceStatus(request.maintenanceStatus().trim().toUpperCase());
-        facility.setOpeningHours(formatOpeningHoursByDay(request.openingHoursByDay()));
+        facility.setOpeningHoursByDay(OpeningHours.parseDays(request.openingHoursByDay()));
 
         Facility saved = facilityRepository.save(facility);
         return facilityMapper.toDetailDto(saved);
@@ -98,13 +95,4 @@ public class FacilityService {
 
         return facility;
     }
-
-
-    private String formatOpeningHoursByDay(Map<DayOfWeek, String> openingHoursByDay) {
-        return Arrays.stream(DayOfWeek.values())
-                .filter(openingHoursByDay::containsKey)
-                .map(day -> day.name() + ": " + openingHoursByDay.get(day).trim())
-                .collect(Collectors.joining("; "));
-    }
 }
-

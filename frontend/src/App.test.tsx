@@ -16,7 +16,7 @@ vi.mock('./services/api/client', () => ({
   apiRequest: vi.fn(),
 }));
 
-vi.mock('./services/ReportService', () => ({
+vi.mock('./services/reportService', () => ({
   getAdminReports: vi.fn().mockResolvedValue([]),
   getAdminReportById: vi.fn(),
   reviewAdminReport: vi.fn(),

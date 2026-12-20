@@ -198,12 +198,17 @@ class CalendarOverlapIntegrationTest {
         Instant startAt = Instant.now().plus(3, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
         Instant endAt = startAt.plus(Duration.ofHours(1));
         String player = bearerFor(playerId);
-        when(weatherService.getWeatherData("Sofia")).thenThrow(new RestClientException("Weather provider unavailable"));
+        when(weatherService.getHourlyForecastWithFallback(
+                42.6977,
+                23.3219,
+                startAt,
+                endAt
+        )).thenThrow(new RestClientException("Weather provider unavailable"));
 
         try {
             jdbcTemplate.update("""
                     INSERT INTO sport (id, code, name, weight_temp, weight_wind, weight_precipitation)
-                    VALUES (?, ?, 'Test weather sport', 0.500, 0.300, 0.200)
+                    VALUES (?, ?, 'Mini Football', 0.500, 0.300, 0.200)
                     """, sportId, "WEATHER_" + sportId);
             jdbcTemplate.update("""
                     INSERT INTO facility (id, name, address, latitude, longitude, indoor, management_type)
@@ -238,7 +243,12 @@ class CalendarOverlapIntegrationTest {
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.title").value("Outdoor match"))
                     .andExpect(jsonPath("$.weather.available").value(false));
-            verify(weatherService).getWeatherData("Sofia");
+            verify(weatherService).getHourlyForecastWithFallback(
+                    42.6977,
+                    23.3219,
+                    startAt,
+                    endAt
+            );
         } finally {
             jdbcTemplate.update("DELETE FROM community_event WHERE facility_id = ?", publicFacilityId);
             jdbcTemplate.update("DELETE FROM facility WHERE id = ?", publicFacilityId);
@@ -336,6 +346,36 @@ class CalendarOverlapIntegrationTest {
         assertEquals(HttpStatus.CONFLICT, ex.getStatus());
         SecurityContextHolder.clearContext();
     }
+    @ParameterizedTest
+@CsvSource({
+        "30, 90",   // 19:30 - 20:30 (застъпва втората половина на 19:00 - 20:00)
+        "-30, 30"   // 18:30 - 19:30 (застъпва първата половина на 19:00 - 20:00)
+})
+void pendingBookingBlocksPartiallyOverlappingIntervalFromAnotherPlayer(
+        long overlapStartOffsetMinutes,
+        long overlapEndOffsetMinutes
+) {
+    Instant slotStart = Instant.now().plus(2, ChronoUnit.HOURS).truncatedTo(ChronoUnit.HOURS);
+    Instant slotEnd = slotStart.plus(Duration.ofHours(1));
+
+    authenticateAs(playerEmail, "PLAYER");
+    try {
+        CalendarEntry pending = playerBookingService.createPendingBooking(facilityId, slotStart, slotEnd);
+        assertEquals("PENDING", pending.getStatus());
+
+        Instant overlappingStart = slotStart.plus(Duration.ofMinutes(overlapStartOffsetMinutes));
+        Instant overlappingEnd = slotStart.plus(Duration.ofMinutes(overlapEndOffsetMinutes));
+
+        authenticateAs(player2Email, "PLAYER");
+        BusinessRuleException ex = assertThrows(
+                BusinessRuleException.class,
+                () -> playerBookingService.createPendingBooking(facilityId, overlappingStart, overlappingEnd)
+        );
+        assertEquals(HttpStatus.CONFLICT, ex.getStatus());
+    } finally {
+        SecurityContextHolder.clearContext();
+    }
+}
 
     @ParameterizedTest
     @CsvSource({"CONFIRMED, 409, code, CALENDAR_OVERLAP", "REJECTED, 201, status, PENDING"})
