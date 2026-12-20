@@ -27,6 +27,7 @@ export interface CommunityEventInviteViewModel {
   weatherStatusLabel: string;
   weatherScore: number | null;
   weatherReason: string | null;
+  weatherRiskFactors: string[];
   eventStatusLabel: string;
 }
 
@@ -327,6 +328,17 @@ function CommunityEventInviteView({
             <p className="community-invite-weather-reason">
               {event.weatherReason}
             </p>
+          )}
+
+          {event.weatherRiskFactors.length > 0 && (
+            <div className="community-invite-weather-risks">
+              <strong>Фактори на риск</strong>
+              <ul>
+                {event.weatherRiskFactors.map((factor, index) => (
+                  <li key={`${factor}-${index}`}>{factor}</li>
+                ))}
+              </ul>
+            </div>
           )}
         </section>
 

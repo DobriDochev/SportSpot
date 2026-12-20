@@ -9,7 +9,11 @@ import sportspot.catalog.entity.Facility;
 import sportspot.catalog.entity.Sport;
 import sportspot.catalog.repository.FacilityRepository;
 import sportspot.catalog.repository.SportRepository;
-import sportspot.weather.model.WeatherData;
+import sportspot.weather.model.IntervalWeatherScore;
+import sportspot.weather.model.SportType;
+import sportspot.weather.model.SuitabilityStatus;
+import sportspot.weather.model.WeatherIntervalResult;
+import sportspot.weather.service.WeatherScoringService;
 import sportspot.weather.service.WeatherService;
 
 import java.nio.charset.StandardCharsets;
@@ -20,6 +24,8 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
@@ -32,6 +38,7 @@ public class CommunityEventService {
     private final FacilityRepository facilityRepository;
     private final SportRepository sportRepository;
     private final WeatherService weatherService;
+    private final WeatherScoringService weatherScoringService;
     private final Clock clock;
 
     @Transactional
@@ -123,7 +130,7 @@ public class CommunityEventService {
         Sport sport = sportRepository.findById(event.getSportId())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Поканата е невалидна или изтекла"));
 
-        PublicCommunityEventResponse.WeatherStatusSummary weatherSummary = resolveWeatherSummary(facility);
+        PublicCommunityEventResponse.WeatherStatusSummary weatherSummary = resolveWeatherSummary(facility, sport, event.getStartAt(), event.getEndAt());
 
         return new PublicCommunityEventResponse(
                 event.getTitle(),
@@ -131,6 +138,8 @@ public class CommunityEventService {
                 sport.getCode(),
                 facility.getName(),
                 facility.getAddress(),
+                facility.getLatitude(),
+                facility.getLongitude(),
                 facility.isIndoor(),
                 event.getStartAt(),
                 event.getEndAt(),
@@ -149,64 +158,127 @@ public class CommunityEventService {
         );
     }
 
-    private PublicCommunityEventResponse.WeatherStatusSummary resolveWeatherSummary(Facility facility) {
+    private PublicCommunityEventResponse.WeatherStatusSummary resolveWeatherSummary(
+            Facility facility,
+            Sport sport,
+            Instant startAt,
+            Instant endAt
+    ) {
         if (facility.isIndoor()) {
             return new PublicCommunityEventResponse.WeatherStatusSummary(
                     true,
                     null,
                     null,
                     false,
-                    "Закрит терен — метеорологичните условия навън не влияят"
+                    "Закрит терен — метеорологичните условия навън не влияят.",
+                    SuitabilityStatus.GREEN.name(),
+                    100.0,
+                    List.of()
             );
         }
 
-        String cityQuery = extractCityQuery(facility);
-        if (cityQuery == null) {
-            return new PublicCommunityEventResponse.WeatherStatusSummary(
-                    false,
-                    null,
-                    null,
-                    null,
-                    "Метеорологичният статус временно не е наличен"
+        SportType sportType = mapToWeatherSportType(sport);
+        if (sportType == null) {
+            return unavailableWeatherSummary(
+                    "Метеорологичната оценка не е налична за този спорт."
             );
         }
 
         try {
-            WeatherData data = weatherService.getWeatherData(cityQuery);
-            String summary = data.isRaining()
-                    ? "Очаква се дъжд"
-                    : "Сухо време, подходящо за игра на открито";
+            WeatherIntervalResult forecast = weatherService.getHourlyForecastWithFallback(
+                    facility.getLatitude(),
+                    facility.getLongitude(),
+                    startAt,
+                    endAt
+            );
+
+            IntervalWeatherScore score = weatherScoringService.evaluateInterval(sportType, forecast);
+
+            boolean available = score.status() != SuitabilityStatus.NEUTRAL;
+
+            Boolean isRaining = forecast.hours().isEmpty()
+                    ? null
+                    : forecast.hours().stream().anyMatch(hour ->
+                            hour.precipitationMmPerHour() != null
+                                    && hour.precipitationMmPerHour() > 0.0
+                    );
+
+            String summary = score.explanation();
+            if (summary == null || summary.isBlank()) {
+                summary = forecast.message() != null && !forecast.message().isBlank()
+                        ? forecast.message()
+                        : "Метеорологичният статус временно не е наличен.";
+            }
+
             return new PublicCommunityEventResponse.WeatherStatusSummary(
-                    true,
-                    data.temperature(),
-                    data.windSpeedKph(),
-                    data.isRaining(),
-                    summary
+                    available,
+                    null,
+                    null,
+                    isRaining,
+                    summary,
+                    score.status().name(),
+                    available ? score.scorePercent() : null,
+                    score.riskFactors()
             );
         } catch (RuntimeException ex) {
-            return new PublicCommunityEventResponse.WeatherStatusSummary(
-                    false,
-                    null,
-                    null,
-                    null,
-                    "Метеорологичният статус временно не е наличен"
+            return unavailableWeatherSummary(
+                    "Метеорологичният статус временно не е наличен."
             );
         }
     }
 
-    private String extractCityQuery(Facility facility) {
-        if (facility.getAddress() != null && !facility.getAddress().isBlank()) {
-            String[] parts = facility.getAddress().split(",");
-            String candidate = parts[parts.length - 1].trim();
-            if (!candidate.isEmpty()) {
-                return candidate;
-            }
-        }
-        return (facility.getName() != null && !facility.getName().isBlank())
-                ? facility.getName().trim()
-                : null;
+    private static PublicCommunityEventResponse.WeatherStatusSummary unavailableWeatherSummary(
+            String summary
+    ) {
+        return new PublicCommunityEventResponse.WeatherStatusSummary(
+                false,
+                null,
+                null,
+                null,
+                summary,
+                SuitabilityStatus.NEUTRAL.name(),
+                null,
+                List.of()
+        );
     }
 
+    private static SportType mapToWeatherSportType(Sport sport) {
+        if (sport == null) {
+            return null;
+        }
+
+        for (String candidate : List.of(
+                sport.getCode() == null ? "" : sport.getCode(),
+                sport.getName() == null ? "" : sport.getName()
+        )) {
+            String normalized = candidate.trim()
+                    .toLowerCase(Locale.ROOT)
+                    .replace('_', ' ')
+                    .replace('-', ' ')
+                    .replaceAll("\\s+", " ");
+
+            switch (normalized) {
+                case "table tennis", "ping pong", "тенис на маса" ->
+                        {
+                            return SportType.TABLE_TENNIS;
+                        }
+                case "mini football", "football", "futsal",
+                     "мини футбол", "футбол на малки врати" ->
+                        {
+                            return SportType.MINI_FOOTBALL;
+                        }
+                case "basketball", "баскетбол" ->
+                        {
+                            return SportType.BASKETBALL;
+                        }
+                default -> {
+                    // Пробваме следващото име.
+                }
+            }
+        }
+
+        return null;
+    }
     private String generateInviteToken() {
         byte[] randomBytes = new byte[32];
         SECURE_RANDOM.nextBytes(randomBytes);

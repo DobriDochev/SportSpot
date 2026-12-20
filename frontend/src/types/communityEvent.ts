@@ -1,4 +1,3 @@
-
 export interface CreateCommunityEventRequest {
   facilityId: string;
   sportId: string;
@@ -28,6 +27,8 @@ export interface PublicCommunityEventResponse {
   sportCode: string;
   facilityName: string;
   facilityAddress: string | null;
+  latitude: number;
+  longitude: number;
   indoor: boolean;
   startAt: string;
   endAt: string;
@@ -39,5 +40,8 @@ export interface PublicCommunityEventResponse {
     windSpeedKph: number | null;
     isRaining: boolean | null;
     summary: string | null;
+    status: 'GREEN' | 'RED' | 'NEUTRAL';
+    scorePercent: number | null;
+    riskFactors: string[];
   };
 }
