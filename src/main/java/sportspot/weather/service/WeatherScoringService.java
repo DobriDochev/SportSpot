@@ -25,7 +25,7 @@ public class WeatherScoringService {
     public static final double GREEN_THRESHOLD_PERCENT = 70.0;
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-    private static final int SCORE_SCALE = 4;
+    private static final int SCORE_SCALE = 2;
 
     private final SportWeatherRuleRegistry ruleRegistry;
     private final WeatherFallbackPolicy fallbackPolicy;
