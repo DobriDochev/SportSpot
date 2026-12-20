@@ -43,14 +43,9 @@ export default function FacilityBooking({ facility, startAt, endAt }: FacilityBo
   }
 
   return (
-    <article className="search-result-item">
-      <h3>{facility.name}</h3>
-      <p>{facility.address || 'Няма посочен адрес.'}</p>
-      <p>{facility.indoor ? 'Закрит' : 'Открит'} · {facility.sports.map((sport) => sport.name).join(', ')}</p>
+    <div>
       <p>{format.format(startAt)} – {format.format(endAt)}</p>
-      {facility.managementType !== 'MANAGED' ? (
-        <p>Това е обществен обект без резервации.</p>
-      ) : submitted ? (
+      {submitted ? (
         <p role="status">Заявката е изпратена и чака потвърждение от собственика.</p>
       ) : !session ? (
         <p>За резервация <a href="/login">влез като играч</a>.</p>
@@ -65,6 +60,6 @@ export default function FacilityBooking({ facility, startAt, endAt }: FacilityBo
         </>
       )}
       {error && <p role="alert">{error}</p>}
-    </article>
+    </div>
   );
 }

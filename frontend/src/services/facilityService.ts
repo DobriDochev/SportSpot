@@ -27,7 +27,7 @@ export async function getFacilities(
   const query = params.toString();
   const endpoint = query ? `facilities?${query}` : 'facilities';
 
-  return apiRequest<FacilitySummary[]>(endpoint);
+  return apiRequest<FacilitySummary[]>(endpoint, { authenticated: false });
 }
 
 /**
@@ -38,5 +38,6 @@ export async function getFacilityById(
 ): Promise<FacilityDetail> {
   return apiRequest<FacilityDetail>(
     `facilities/${encodeURIComponent(id)}`,
+    { authenticated: false },
   );
 }

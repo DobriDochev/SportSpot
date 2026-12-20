@@ -2,7 +2,8 @@
 
 import type { ApiErrorResponse } from '../../types/auth';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL ||
+  (import.meta.env.DEV ? 'http://localhost:8080/api/v1' : undefined);
 
 if (!API_BASE_URL) {
   throw new Error(
@@ -47,7 +48,7 @@ function isApiErrorResponse(
 
 export async function apiRequest<T>(
   path: string,
-  options: RequestInit = {},
+  { authenticated = true, ...options }: RequestInit & { authenticated?: boolean } = {},
 ): Promise<T> {
   const headers = new Headers(options.headers);
 
@@ -58,7 +59,7 @@ export async function apiRequest<T>(
   }
 
   // Добавяме JWT токена, когато има активна сесия.
-  const session = getAuthSession();
+  const session = authenticated ? getAuthSession() : null;
 
   if (session) {
     headers.set(

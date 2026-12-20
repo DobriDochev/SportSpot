@@ -31,7 +31,6 @@ function SearchPage() {
   const [errors, setErrors] = useState<SearchFormErrors>({});
   const [resultsState, setResultsState] = useState<SearchResultsState>('idle');
   const [results, setResults] = useState<FacilitySummary[]>([]);
-  const [selectedFacility, setSelectedFacility] = useState<FacilitySummary | null>(null);
   const [period, setPeriod] = useState<{ startAt: Date; endAt: Date } | null>(null);
   const searchVersion = useRef(0);
 
@@ -84,7 +83,6 @@ function SearchPage() {
     searchVersion.current += 1;
     setResultsState('idle');
     setResults([]);
-    setSelectedFacility(null);
     setPeriod(null);
   }
 
@@ -334,30 +332,35 @@ function SearchPage() {
           <div className="search-card-heading">
             <h2>Подходящи спортни обекти</h2>
             <p>
-              Избери обект, за да видиш информацията му. Наличността се проверява при резервация.
+              Наличността на управляваните обекти се проверява при резервация.
             </p>
           </div>
 
-          {period && results.length > 0 ? (
-            <div className="search-results-list">
-              {results.map((facility) => (
-                <button
-                  type="button"
-                  className="search-result-action"
-                  aria-pressed={selectedFacility?.id === facility.id}
-                  key={facility.id}
-                  onClick={() => setSelectedFacility(facility)}
-                >
-                  {facility.name}
-                </button>
-              ))}
-              {selectedFacility && (
-                <FacilityBooking key={selectedFacility.id} facility={selectedFacility} {...period} />
-              )}
-            </div>
-          ) : (
-            <SearchResults state={resultsState} results={[]} />
-          )}
+          <SearchResults
+            state={resultsState}
+            results={results.map((facility) => ({
+              facilityId: facility.id,
+              name: facility.name,
+              address: facility.address,
+              facilityTypeLabel: facility.indoor ? 'Закрит' : 'Открит',
+              managementTypeLabel: facility.managementType === 'MANAGED' ? 'Управляван' : 'Обществен',
+              distanceLabel: null,
+              availabilityLabel: facility.managementType === 'MANAGED'
+                ? 'Проверява се при резервация'
+                : 'Свободен достъп',
+              weatherStatus: 'unknown',
+              weatherStatusLabel: 'Няма прогноза',
+              weatherScore: null,
+              weatherReason: null,
+              indoorAlternatives: [],
+            }))}
+            renderAction={(facilityId) => {
+              const facility = results.find((result) => result.id === facilityId);
+              return period && facility?.managementType === 'MANAGED'
+                ? <FacilityBooking facility={facility} {...period} />
+                : null;
+            }}
+          />
         </section>
       </div>
     </section>

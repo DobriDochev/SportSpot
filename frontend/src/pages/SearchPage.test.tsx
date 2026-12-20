@@ -162,10 +162,9 @@ describe('SearchPage', () => {
       }),
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Тестов корт' }));
-    await user.click(screen.getByRole('button', { name: 'Резервирай' }));
+    await user.click(await screen.findByRole('button', { name: 'Резервирай' }));
 
-    expect(apiRequest).toHaveBeenCalledWith('facilities?sport=TABLE_TENNIS');
+    expect(apiRequest).toHaveBeenCalledWith('facilities?sport=TABLE_TENNIS', { authenticated: false });
     expect(apiRequest).toHaveBeenCalledWith('facilities/court-1/bookings', {
       method: 'POST',
       body: JSON.stringify({
