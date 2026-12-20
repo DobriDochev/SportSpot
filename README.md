@@ -55,8 +55,8 @@ Invoke-RestMethod http://localhost:8080/actuator/health
 |------------|-----------------------------------------------------|
 | `identity` | Потребители, роли и настройки на Spring Security    |
 | `catalog`  | Спортове, спортни обекти и хранилища                |
-| `weather`  | Метеорологичен API, интеграция и модели             |
-| `search`   | Начален пакет за търсене и препоръки                |
+| `weather`  | Интеграция с Open-Meteo, Caffeine кеш, резервно поведение и спортно-специфичен скоринг             |
+| `search`   | Класиране на обекти, календарна наличност и закрити алтернативи                |
 | `booking`  | Начален пакет за резервации и календар              |
 | `events`   | Начален пакет за събития и покани                   |
 | `admin`    | Начален пакет за сигнали и администрация            |
@@ -116,6 +116,13 @@ Spring Security проверява ролята за HTTP маршрутите �
 
 Същите проверки се прилагат при директни заявки от Postman, curl или друг клиент. Роля в JSON тялото или в клиентски header като `X-Role` не предоставя достъп. Тестовете изпращат такива заявки без frontend и проверяват, че отказаните операции не достигат до хранилищата.
 
+## Търсене и прогноза за времето
+
+Публичният маршрут `POST /api/v1/search` приема `sport` (или `sportId`), интервал (`startAt` или `date` + `startTime` в `Europe/Sofia`, `durationMinutes` `30`–`480` до 5 дни напред) и по избор `district` или `latitude`/`longitude`.
+
+* **Метеорологична услуга:** използва **Open-Meteo API** (без API ключ) с Caffeine кеширане (`sportspot.weather.cache.ttl=30m`, резервен кеш `3h`). При липсващ единичен показател се ползва `F = 0.8`, а при недостъпност на API се връща статус `NEUTRAL` без блокиране на търсенето и резервациите.
+* **Резултати:** оценява откритите терени по спорт (`GREEN` / `RED` / `NEUTRAL`), проверява наличността на `MANAGED` обектите, обозначава обществените терени като `COORDINATION_ONLY` и предлага свободни закрити зали в `indoorAlternatives` при неподходящо време.
+
 ## API грешки
 
 Отговорите за грешка са JSON с числово поле `status`, машинно четим `code` и безопасно за показване `message`. `status` съвпада с HTTP статуса. `details` съдържа допълнителна информация при валидиране на заявката или е `null`.
@@ -149,6 +156,9 @@ Spring Security проверява ролята за HTTP маршрутите �
 | `400 Bad Request` | `INVALID_AUTHORIZATION` | Заявката има невалиден формат на Bearer автентикацията. |
 | `400 Bad Request` | `INVALID_PASSWORD_LENGTH`, `INVALID_BLOCK_INTERVAL`, `INVALID_TIME_PRECISION` | Паролата надвишава 72 байта в UTF-8, календарният интервал е невалиден или точността надвишава микросекунди. |
 | `400 Bad Request` | `INVALID_REPORT_CORRECTION`, `REJECTION_REASON_REQUIRED`, `FACILITY_NOT_PUBLIC` | Корекцията е недопустима, липсва мотив за отхвърляне или обектът не е обществен. |
+| `400 Bad Request` | `INVALID_SEARCH_REQUEST`, `SPORT_REQUIRED`, `SPORT_NOT_FOUND`, `UNSUPPORTED_SPORT` | Празна заявка за търсене, липсващ, несъществуващ или неподдържан спорт. |
+| `400 Bad Request` | `SEARCH_TIME_REQUIRED`, `INVALID_DURATION`, `CONFLICTING_SEARCH_TIME` | Липсващи времеви параметри, продължителност извън `30–480` мин. или едновременно подадени `startAt` и `date`/`startTime`. |
+| `400 Bad Request` | `PAST_SEARCH_TIME`, `FORECAST_HORIZON_EXCEEDED`, `INVALID_COORDINATES` | Началният час е в миналото, интервалът надвишава 5-дневния хоризонт или координатите са невалидни. |
 | `400 Bad Request` | `BAD_REQUEST` | Общ код за останалите невалидни заявки. |
 | `401 Unauthorized` | `UNAUTHORIZED`, `INVALID_TOKEN` | Липсва автентикация или Bearer токенът е невалиден или изтекъл. Отговорът включва `WWW-Authenticate`. |
 | `401 Unauthorized` | `INVALID_CREDENTIALS` | Неуспешен вход поради грешен имейл или парола или деактивиран акаунт. |
