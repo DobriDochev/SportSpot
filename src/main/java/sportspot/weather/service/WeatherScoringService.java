@@ -18,6 +18,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Set;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 @Service
 public class WeatherScoringService {
@@ -25,7 +28,7 @@ public class WeatherScoringService {
     public static final double GREEN_THRESHOLD_PERCENT = 70.0;
 
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-    private static final int SCORE_SCALE = 2;
+    private static final int SCORE_SCALE = 4;
 
     private final SportWeatherRuleRegistry ruleRegistry;
     private final WeatherFallbackPolicy fallbackPolicy;
@@ -86,7 +89,7 @@ public class WeatherScoringService {
                 : SuitabilityStatus.RED;
 
         if (status == SuitabilityStatus.RED && !hasCriticalVeto) {
-            riskFactors.add(String.format("Ниска комбинирана оценка (%.1f%% < 70%%)", scorePercent));
+            riskFactors.add("Ниска комбинирана оценка (< 70%)");
         }
 
         return new HourlyWeatherScore(
@@ -132,10 +135,13 @@ public class WeatherScoringService {
         SuitabilityStatus intervalStatus = anyHourRed ? SuitabilityStatus.RED : SuitabilityStatus.GREEN;
         boolean recommendIndoor = (intervalStatus == SuitabilityStatus.RED);
 
-        Set<String> allRisks = new LinkedHashSet<>();
+        List<String> rawRisks = hourlyScores.stream()
+                .flatMap(hs -> hs.riskFactors().stream())
+                .toList();
+        List<String> allRisks = deduplicateRiskFactors(rawRisks);
+
         Set<String> allFallbackNotes = new LinkedHashSet<>();
         for (HourlyWeatherScore hs : hourlyScores) {
-            allRisks.addAll(hs.riskFactors());
             allFallbackNotes.addAll(hs.fallbackNotes());
         }
 
@@ -147,7 +153,7 @@ public class WeatherScoringService {
                 intervalStatus,
                 lowestScoreHour.scorePercent(),
                 recommendIndoor,
-                List.copyOf(allRisks),
+                allRisks,
                 List.copyOf(allFallbackNotes),
                 explanation,
                 hourlyScores
@@ -195,7 +201,7 @@ public class WeatherScoringService {
     private static String buildExplanation(
             SuitabilityStatus status,
             double scorePercent,
-            Set<String> risks,
+            Collection<String> risks,
             Set<String> fallbackNotes
     ) {
         StringBuilder sb = new StringBuilder();
@@ -211,5 +217,60 @@ public class WeatherScoringService {
             sb.append(" ").append(String.join(" ", fallbackNotes));
         }
         return sb.toString();
+    }
+    public static List<String> deduplicateRiskFactors(Collection<String> risks) {
+        if (risks == null || risks.isEmpty()) {
+            return List.of();
+        }
+        Map<String, String> byCategory = new LinkedHashMap<>();
+        for (String risk : risks) {
+            if (risk == null || risk.isBlank()) {
+                continue;
+            }
+            String category = extractRiskCategory(risk);
+            byCategory.merge(category, risk, WeatherScoringService::pickMoreSevereRisk);
+        }
+        return List.copyOf(byCategory.values());
+    }
+
+    private static String extractRiskCategory(String risk) {
+        int idx = risk.indexOf(" (");
+        return idx > 0 ? risk.substring(0, idx) : risk;
+    }
+
+    private static String pickMoreSevereRisk(String existing, String candidate) {
+        Double existingVal = extractNumericValue(existing);
+        Double candidateVal = extractNumericValue(candidate);
+        if (existingVal == null || candidateVal == null) {
+            return existing;
+        }
+        if (existing.startsWith("Неподходяща температура")) {
+            return Math.abs(candidateVal - 20.0) > Math.abs(existingVal - 20.0) ? candidate : existing;
+        }
+        return candidateVal > existingVal ? candidate : existing;
+    }
+
+    private static Double extractNumericValue(String risk) {
+        int open = risk.indexOf('(');
+        if (open < 0) {
+            return null;
+        }
+        StringBuilder num = new StringBuilder();
+        for (int i = open + 1; i < risk.length(); i++) {
+            char ch = risk.charAt(i);
+            if (Character.isDigit(ch) || ch == '-' || ch == '.' || ch == ',') {
+                num.append(ch == ',' ? '.' : ch);
+            } else if (!num.isEmpty()) {
+                break;
+            }
+        }
+        if (num.isEmpty() || "-".contentEquals(num)) {
+            return null;
+        }
+        try {
+            return Double.parseDouble(num.toString());
+        } catch (NumberFormatException ex) {
+            return null;
+        }
     }
 }
