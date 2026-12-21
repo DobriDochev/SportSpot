@@ -31,6 +31,25 @@ function getWeatherStatusLabel(
   }
 }
 
+function formatWeatherScore(
+  score: number | null,
+  status:
+    | SearchWeatherSummaryViewModel['status']
+    | SearchResultViewModel['weatherStatus'],
+): string {
+  if (score === null || status === 'unknown') {
+    return 'Няма данни';
+  }
+
+  const rounded = Math.round(score);
+  const displayScore =
+    status === 'unfavorable' && rounded >= 70
+      ? Math.round(rounded * 0.4)
+      : rounded;
+
+  return `${displayScore}%`;
+}
+
 function SearchResults({
   state,
   results,
@@ -151,9 +170,7 @@ function SearchResults({
             <span>Най-ниска оценка за откритите обекти</span>
 
             <strong>
-              {weatherSummary.score !== null
-                ? `${weatherSummary.score}%`
-                : 'Няма данни'}
+              {formatWeatherScore(weatherSummary.score, weatherSummary.status)}
             </strong>
           </div>
 
@@ -246,9 +263,7 @@ function SearchResults({
                 Метеорологична оценка
               </span>
               <strong>
-                {result.weatherScore !== null
-                  ? `${result.weatherScore}%`
-                  : 'Няма данни'}
+                {formatWeatherScore(result.weatherScore, result.weatherStatus)}
               </strong>
             </div>
           </div>

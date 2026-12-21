@@ -164,6 +164,7 @@ public class SearchService {
 
         AvailabilityEvaluation availability = evaluateAvailability(facility, window, now, overlappingEntries);
         WeatherEvaluation weather = evaluateWeatherForFacility(facility, sportType, window);
+        String explanation = buildFacilityExplanation(facility, availability, weather);
 
         return new SearchFacilityResult(
                 facility.getId(),
@@ -186,10 +187,28 @@ public class SearchService {
                 weather.scorePercent(),
                 weather.suitabilityProven(),
                 weather.riskFactors(),
-                weather.explanation()
+                explanation
         );
     }
 
+    private static String buildFacilityExplanation(
+            Facility facility,
+            AvailabilityEvaluation availability,
+            WeatherEvaluation weather
+    ) {
+        if (availability.availableForInterval()) {
+            return weather.explanation();
+        }
+        if (facility.isIndoor()) {
+            return "Закрит обект — независим от атмосферните условия, но не се препоръчва за избрания период: "
+                    + availability.note() + ".";
+        }
+        if (weather.status() == SuitabilityStatus.NEUTRAL) {
+            return weather.explanation();
+        }
+        return weather.explanation() + " Обектът не е наличен за избрания период: " + availability.note() + ".";
+    }
+    
     private AvailabilityEvaluation evaluateAvailability(
             Facility facility,
             TimeWindow window,
@@ -351,11 +370,11 @@ public class SearchService {
                 .orElse(null);
 
         if (anyRed) {
-            String risks = outdoor.stream()
+            List<String> redRisks = outdoor.stream()
                     .filter(r -> r.weatherStatus() == SuitabilityStatus.RED)
                     .flatMap(r -> r.riskFactors().stream())
-                    .distinct()
-                    .collect(Collectors.joining("; "));
+                    .toList();
+            String risks = String.join("; ", WeatherScoringService.deduplicateRiskFactors(redRisks));
             String notice = risks.isBlank()
                     ? "Неблагоприятни метеорологични условия за игра на открито. Препоръчват се закрити алтернативи."
                     : "Неблагоприятни условия на открито (" + risks + "). Препоръчват се закрити алтернативи.";
