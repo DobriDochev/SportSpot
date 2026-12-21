@@ -9,6 +9,34 @@ interface FacilityBookingProps {
   endAt: Date;
 }
 
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Sofia',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+const timeOnlyFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Sofia',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+const dateOnlyFormat = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/Sofia',
+  day: '2-digit',
+  month: '2-digit',
+  year: 'numeric',
+});
+function formatInterval(startAt: Date, endAt: Date): string {
+  if (dateOnlyFormat.format(startAt) === dateOnlyFormat.format(endAt)) {
+    return `${dateOnlyFormat.format(startAt)}, ${timeOnlyFormat.format(startAt)} – ${timeOnlyFormat.format(endAt)}`;
+  }
+  return `${dateTimeFormat.format(startAt)} – ${dateTimeFormat.format(endAt)}`;
+}
+
 export default function FacilityBooking({ facilityId, startAt, endAt }: FacilityBookingProps) {
   const [pending, setPending] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -16,11 +44,6 @@ export default function FacilityBooking({ facilityId, startAt, endAt }: Facility
   const session = getAuthSession();
   const durationMinutes = (endAt.getTime() - startAt.getTime()) / 60_000;
   const validDuration = durationMinutes >= 60 && durationMinutes % 30 === 0;
-  const format = new Intl.DateTimeFormat('bg-BG', {
-    timeZone: 'Europe/Sofia',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
 
   async function reserve() {
     if (pending || submitted || !validDuration) return;
@@ -43,23 +66,45 @@ export default function FacilityBooking({ facilityId, startAt, endAt }: Facility
   }
 
   return (
-    <div>
-      <p>{format.format(startAt)} – {format.format(endAt)}</p>
+    <div className="facility-booking">
+      <p className="facility-booking-period">
+        <strong>Избран интервал:</strong> {formatInterval(startAt, endAt)}
+      </p>
       {submitted ? (
-        <p role="status">Заявката е изпратена и чака потвърждение от собственика.</p>
+        <p className="facility-booking-status" role="status">
+          Заявката е изпратена и чака потвърждение от собственика.
+        </p>
       ) : !session ? (
-        <p>За резервация <a href="/login">влез като играч</a>.</p>
+        <p className="facility-booking-note">
+          За резервация <a href="/login">влез като играч</a>.
+        </p>
       ) : session.account.role !== 'PLAYER' ? (
-        <p>Само акаунт с роля Player може да подаде резервация.</p>
+        <p className="facility-booking-note">
+          Само акаунт с роля Player може да подаде резервация.
+        </p>
       ) : (
         <>
-          {!validDuration && <p>За резервация избери поне 60 минути, на стъпки от 30 минути.</p>}
-          <button type="button" className="search-result-action" disabled={pending || !validDuration} onClick={reserve}>
+          {!validDuration && (
+            <p className="facility-booking-note facility-booking-note--warning">
+              За резервация избери поне 60 минути, на стъпки от 30 минути.
+            </p>
+          )}
+          <button
+            type="button"
+            className="facility-booking-button"
+            disabled={pending || !validDuration}
+            onClick={reserve}
+          >
             {pending ? 'Изпращане…' : 'Резервирай'}
+            {!pending && <span aria-hidden="true">→</span>}
           </button>
         </>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && (
+        <p className="facility-booking-error" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

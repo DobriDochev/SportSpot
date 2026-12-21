@@ -339,12 +339,8 @@ const request: SearchApiRequest = {
                 <span aria-hidden="true">*</span>
               </label>
 
-              <input
+              <select
                 id="search-duration"
-                type="number"
-                min="30"
-                max="480"
-                step="1"
                 value={values.durationMinutes}
                 onChange={(event) =>
                   updateField(
@@ -352,7 +348,6 @@ const request: SearchApiRequest = {
                     event.target.value,
                   )
                 }
-                placeholder="Например 60"
                 aria-invalid={Boolean(errors.durationMinutes)}
                 aria-describedby={
                   errors.durationMinutes
@@ -360,13 +355,29 @@ const request: SearchApiRequest = {
                     : 'search-duration-hint'
                 }
                 required
-              />
+              >
+                <option value="">Избери продължителност</option>
+                {Array.from({ length: 16 }, (_, index) => (index + 1) * 30).map((minutes) => {
+                  const hours = Math.floor(minutes / 60);
+                  const rem = minutes % 60;
+                  const label = hours === 0
+                    ? `${minutes} мин.`
+                    : rem === 0
+                      ? `${minutes} мин. (${hours} ч.)`
+                      : `${minutes} мин. (${hours} ч. ${rem} мин.)`;
+                  return (
+                    <option key={minutes} value={String(minutes)}>
+                      {label}
+                    </option>
+                  );
+                })}
+              </select>
 
               <span
                 className="search-field-hint"
                 id="search-duration-hint"
               >
-                Въведи цяло число между 30 и 480 минути.
+                На стъпки от 30 минути (за резервация са нужни поне 60 мин.).
               </span>
 
               {errors.durationMinutes && (

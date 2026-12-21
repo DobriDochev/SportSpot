@@ -36,12 +36,35 @@ type FormErrors = Partial<
   >
 >;
 
-function toLocalDateInputValue(date: Date): string {
+function formatDateInput(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
 
-  return `${year}-${month}-${day}`;
+  return `${day}/${month}/${year}`;
+}
+
+function parseDayMonthYear(value: string): {
+  year: number;
+  month: number;
+  day: number;
+} | null {
+  const match = value.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!match) {
+    return null;
+  }
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const parsed = new Date(year, month - 1, day);
+  if (
+    parsed.getFullYear() !== year ||
+    parsed.getMonth() !== month - 1 ||
+    parsed.getDate() !== day
+  ) {
+    return null;
+  }
+  return { year, month, day };
 }
 
 function CommunityEventForm({
@@ -69,8 +92,11 @@ function CommunityEventForm({
       validationErrors.sportId = 'Моля, избери спорт.';
     }
 
-    if (!date) {
-      validationErrors.date = 'Моля, избери дата.';
+    const parsedDate = parseDayMonthYear(date);
+    if (!date.trim()) {
+      validationErrors.date = 'Моля, въведи дата.';
+    } else if (!parsedDate) {
+      validationErrors.date = 'Въведи валидна дата във формат дд/мм/гггг.';
     }
 
     if (!startTime) {
@@ -82,29 +108,30 @@ function CommunityEventForm({
 
     if (!durationMinutes.trim()) {
       validationErrors.durationMinutes =
-        'Моля, въведи продължителност.';
+        'Моля, избери продължителност.';
     } else if (
       !Number.isInteger(duration) ||
-      duration <= 0
+      duration < 30 ||
+      duration > 480 ||
+      duration % 30 !== 0
     ) {
       validationErrors.durationMinutes =
-        'Продължителността трябва да бъде положително цяло число.';
+        'Продължителността трябва да е между 30 и 480 минути на стъпки от 30 минути.';
     }
 
-    if (date && startTime) {
-      const [year, month, day] = date.split('-').map(Number);
+     if (parsedDate && startTime) {
       const [hours, minutes] = startTime.split(':').map(Number);
 
       const selectedStart = new Date(
-        year,
-        month - 1,
-        day,
+        parsedDate.year,
+        parsedDate.month - 1,
+        parsedDate.day,
         hours,
         minutes,
       );
 
       if (!Number.isFinite(selectedStart.getTime())) {
-        validationErrors.date = 'Моля, избери валидна дата.';
+        validationErrors.date = 'Моля, въведи валидна дата.';
       } else if (selectedStart <= new Date()) {
         validationErrors.startTime =
           'Началният час трябва да бъде в бъдещето.';
@@ -126,13 +153,16 @@ function CommunityEventForm({
       return;
     }
 
-    const [year, month, day] = date.split('-').map(Number);
+    const parsedDate = parseDayMonthYear(date);
+    if (!parsedDate) {
+      return;
+    }
     const [hours, minutes] = startTime.split(':').map(Number);
 
     const selectedStart = new Date(
-      year,
-      month - 1,
-      day,
+      parsedDate.year,
+      parsedDate.month - 1,
+      parsedDate.day,
       hours,
       minutes,
     );
@@ -255,8 +285,9 @@ function CommunityEventForm({
 
           <input
             id="community-event-date"
-            type="date"
-            min={toLocalDateInputValue(new Date())}
+            type="text"
+            inputMode="numeric"
+            placeholder="дд/мм/гггг"
             value={date}
             onChange={(event) => {
               setDate(event.target.value);
@@ -272,7 +303,9 @@ function CommunityEventForm({
             }
             required
           />
-
+          <small style={{ color: 'var(--color-muted)', fontSize: '11px' }}>
+            Формат: дд/мм/гггг (например {formatDateInput(new Date())}).
+          </small>
           {errors.date && (
             <span
               className="community-event-field-error"
@@ -325,12 +358,8 @@ function CommunityEventForm({
               <span aria-hidden="true">*</span>
             </label>
 
-            <input
+            <select
               id="community-event-duration"
-              type="number"
-              min="1"
-              step="1"
-              placeholder="Например 60"
               value={durationMinutes}
               onChange={(event) => {
                 setDurationMinutes(event.target.value);
@@ -346,7 +375,23 @@ function CommunityEventForm({
                   : undefined
               }
               required
-            />
+            >
+              <option value="">Избери продължителност</option>
+              {Array.from({ length: 16 }, (_, index) => (index + 1) * 30).map((minutes) => {
+                const hours = Math.floor(minutes / 60);
+                const rem = minutes % 60;
+                const label = hours === 0
+                  ? `${minutes} мин.`
+                  : rem === 0
+                    ? `${minutes} мин. (${hours} ч.)`
+                    : `${minutes} мин. (${hours} ч. ${rem} мин.)`;
+                return (
+                  <option key={minutes} value={String(minutes)}>
+                    {label}
+                  </option>
+                );
+              })}
+            </select>
 
             {errors.durationMinutes && (
               <span
@@ -383,5 +428,4 @@ function CommunityEventForm({
     </section>
   );
 }
-
 export default CommunityEventForm;

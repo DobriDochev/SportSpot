@@ -421,3 +421,99 @@
     align-items: flex-start;
   }
 }
+
+.facility-booking {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 1px solid #edf0ed;
+}
+.facility-booking-period {
+  margin: 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.facility-booking-period strong {
+  color: var(--color-text);
+}
+.facility-booking-note {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #e3ebe5;
+  border-radius: 8px;
+  background: #f7faf7;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.facility-booking-note a {
+  color: var(--color-primary);
+  font-weight: 700;
+  text-decoration: underline;
+}
+.facility-booking-note--warning {
+  border-color: #eed6b7;
+  background: #fff7ed;
+  color: #854d0e;
+}
+.facility-booking-status {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #d9e8dc;
+  border-radius: 8px;
+  background: #eff7f0;
+  color: #285d3b;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+.facility-booking-error {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid #f0d2d2;
+  border-radius: 8px;
+  background: #fdf1f1;
+  color: #a02f2f;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.facility-booking-button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 18px;
+  border: none;
+  border-radius: 8px;
+  background: var(--color-primary);
+  color: var(--color-white);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    background 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.facility-booking-button:hover:not(:disabled) {
+  background: #20594d;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 14px rgba(18, 59, 53, 0.14);
+}
+.facility-booking-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.facility-booking-button:focus-visible {
+  outline: 3px solid var(--color-accent);
+  outline-offset: 3px;
+}
+.facility-booking-button span {
+  font-size: 18px;
+  line-height: 1;
+}

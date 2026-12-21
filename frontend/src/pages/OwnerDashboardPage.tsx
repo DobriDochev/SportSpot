@@ -78,6 +78,32 @@ function getDayRange(date: string): { from: string; to: string } | null {
   };
 }
 
+function formatDateInput(isoDate: string): string {
+  const [year, month, day] = isoDate.split('-');
+  if (!year || !month || !day) {
+    return isoDate;
+  }
+  return `${day}/${month}/${year}`;
+}
+function parseDayMonthYear(value: string): string | null {
+  const match = value.trim().match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+  if (!match) {
+    return null;
+  }
+  const day = Number(match[1]);
+  const month = Number(match[2]);
+  const year = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  if (
+    date.getFullYear() !== year ||
+    date.getMonth() !== month - 1 ||
+    date.getDate() !== day
+  ) {
+    return null;
+  }
+  return `${match[3]}-${match[2]}-${match[1]}`;
+}
+
 function formatDateTime(value: string | null): string {
   if (!value) {
     return '—';
@@ -89,11 +115,15 @@ function formatDateTime(value: string | null): string {
     return value;
   }
 
-  return date.toLocaleString('bg-BG', {
+   return new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Europe/Sofia',
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  }).format(date);
 }
 
 function formatTimeRange(start: string, end: string): string {
@@ -156,12 +186,13 @@ function OwnerDashboardPage() {
   const [feedback, setFeedback] = useState<FeedbackMessage | null>(null);
 
   const [calendarDate, setCalendarDate] = useState(getSofiaDate());
+  const [calendarDateInput, setCalendarDateInput] = useState(formatDateInput(getSofiaDate()));
   const [calendar, setCalendar] = useState<FacilityCalendarResponse | null>(null);
   const [isLoadingCalendar, setIsLoadingCalendar] = useState(true);
   const [calendarError, setCalendarError] = useState<string | null>(null);
   const [calendarReloadKey, setCalendarReloadKey] = useState(0);
 
-  const [bookingDate, setBookingDate] = useState(getSofiaDate());
+  const [bookingDate, setBookingDate] = useState(formatDateInput(getSofiaDate()));
   const [startTime, setStartTime] = useState('18:00');
   const [endTime, setEndTime] = useState('19:00');
   const [externalReference, setExternalReference] = useState('');
@@ -353,8 +384,16 @@ function OwnerDashboardPage() {
       return;
     }
 
-    const startAt = toLocalInstant(bookingDate, startTime);
-    const endAt = toLocalInstant(bookingDate, endTime);
+    const isoBookingDate = parseDayMonthYear(bookingDate);
+    if (!isoBookingDate) {
+      setFeedback({
+        type: 'error',
+        text: 'Въведи валидна дата във формат дд/мм/гггг.',
+      });
+      return;
+    }
+    const startAt = toLocalInstant(isoBookingDate, startTime);
+    const endAt = toLocalInstant(isoBookingDate, endTime);
 
     if (!startAt || !endAt) {
       setFeedback({
@@ -395,7 +434,8 @@ function OwnerDashboardPage() {
       });
 
       setExternalReference('');
-      setCalendarDate(bookingDate);
+      setCalendarDate(isoBookingDate);
+      setCalendarDateInput(bookingDate);
       reloadCalendar();
     } catch (error) {
       setFeedback({
@@ -468,7 +508,7 @@ function OwnerDashboardPage() {
 
                 {booking.expiresAt && (
                   <>
-                    <dt>Изтича</dt>
+                    <dt>Заявката изтича</dt>
                     <dd>{formatDateTime(booking.expiresAt)}</dd>
                   </>
                 )}
@@ -720,13 +760,15 @@ function OwnerDashboardPage() {
               <label htmlFor="external-booking-date">Дата *</label>
               <input
                 id="external-booking-date"
-                type="date"
+                type="text"
+                inputMode="numeric"
+                placeholder="дд/мм/гггг"
                 value={bookingDate}
-                min={today}
                 onChange={(event) => setBookingDate(event.target.value)}
                 required
                 disabled={!selectedFacilityId || isSubmittingExternal}
               />
+              <small>Формат: дд/мм/гггг (например {formatDateInput(today)}).</small>
             </div>
 
             <div className="owner-form-time-grid">
@@ -794,12 +836,19 @@ function OwnerDashboardPage() {
             <label htmlFor="owner-calendar-date">Избери дата</label>
             <input
               id="owner-calendar-date"
-              type="date"
-              value={calendarDate}
+              type="text"
+              inputMode="numeric"
+              placeholder="дд/мм/гггг"
+              value={calendarDateInput}
               onChange={(event) => {
-                setCalendarDate(event.target.value);
-                setIsLoadingCalendar(true);
-                setCalendarError(null);
+                const nextValue = event.target.value;
+                setCalendarDateInput(nextValue);
+                const parsed = parseDayMonthYear(nextValue);
+                if (parsed) {
+                  setCalendarDate(parsed);
+                  setIsLoadingCalendar(true);
+                  setCalendarError(null);
+                }
               }}
               disabled={!selectedFacilityId}
             />
