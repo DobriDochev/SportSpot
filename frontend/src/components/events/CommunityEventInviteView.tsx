@@ -311,7 +311,7 @@ function CommunityEventInviteView({
           <div className="community-invite-weather-score">
             <strong>
               {hasValidScore
-                ? `${event.weatherScore}%`
+                ? `${Math.round(event.weatherScore!)}%`
                 : '—'}
             </strong>
 

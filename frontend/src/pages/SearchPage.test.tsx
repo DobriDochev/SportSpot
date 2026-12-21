@@ -354,7 +354,7 @@ describe('SearchPage', () => {
 
     expect(
       screen.getByLabelText(/Продължителност/),
-    ).toHaveValue(null);
+    ).toHaveValue('');
 
     expect(
       screen.queryByText('Тенис на маса Борисова градина'),

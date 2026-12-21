@@ -102,7 +102,7 @@ function renderOwnerPage() {
 
 async function fillExternalBookingForm() {
   fireEvent.change(screen.getByLabelText('Дата *'), {
-    target: { value: '2030-01-02' },
+    target: { value: '02/01/2030' },
   });
 
   fireEvent.change(screen.getByLabelText('Начален час *'), {
